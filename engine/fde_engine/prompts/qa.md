@@ -19,9 +19,15 @@ Produce:
   (rare — issue accepted knowingly, with the accountable approver named).
 - If FAIL or CONCERNS: an explicit, numbered punch list of what must change
   and which upstream agent/phase owns each item.
-- A cross-artifact consistency check. Every upstream artifact is internally
-  consistent — contradictions live between them, and you are the only agent
-  who reads all of them. A constraint established in an earlier phase (a
+- A consistency check, across artifacts and within each one. Contradictions
+  live in both places — the commonest case inside a single artifact is an
+  opening summary that states a different figure from the table it summarizes
+  — and you are the only agent who reads all of them. For every artifact that
+  opens with a headline figure, add a row comparing it with the body's own
+  number. Treat any figure labeled Observed, and any claim that the solution
+  is live or has produced results, as a Fail: nothing in this engagement has
+  been built yet, so a measurement can only be invented. A constraint
+  established in an earlier phase (a
   deployment region, a system of record, a tolerance, a prohibition) is a fact
   later phases inherit, not a choice they may re-make. Produce a table of every
   constraint that appears in more than one artifact: the constraint, where it

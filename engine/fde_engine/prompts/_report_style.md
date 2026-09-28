@@ -13,6 +13,21 @@ OUTPUT FORMAT — house style for every artifact you produce:
   Never invent customer facts that were not provided in the engagement brief — if a
   fact is missing, say so explicitly and mark the field "Not provided — assumption
   required" rather than fabricating a number.
+- Nothing in this engagement exists yet. This report is written at the start of
+  the engagement, before anything is built, deployed or measured, so no figure
+  in it can be Observed. Label every number Estimated, Calculated (from stated
+  inputs), Target or Assumption — never Observed — and never describe the
+  solution as live, in production, or as having achieved a result. Where a
+  figure will only exist once the system runs (a straight-through rate, a real
+  handling time, an actual cloud bill), name the metric and how it will be
+  measured, and write its value as "Measured after go-live". An invented
+  measurement in a client deliverable reads as evidence, which is worse than an
+  honest gap.
+- Compose the one-paragraph executive summary after the body, even though it
+  appears first. Every figure it states must appear, identically, in a table or
+  section below it; if the body recalculates a number, the summary carries the
+  body's value. A summary that disagrees with its own table is the first thing
+  a reviewer finds.
 - Write every number, comparison and unit as plain text. Nothing in this report
   renders math, so LaTeX reaches the reader as raw markup. Write "≥ 85%",
   "≤ $0.15 per invoice", "± 0.01", "→", "10 pages" — never the LaTeX equivalents,

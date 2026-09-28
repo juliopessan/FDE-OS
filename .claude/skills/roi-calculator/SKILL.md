@@ -37,6 +37,7 @@ ROI (payback months) = Total engagement investment (Phases 1-3) / Monthly saving
 - Assuming 100% autonomous runs without accounting for the real HITL share set by the autonomy matrix (`fde-guardrails`).
 - Presenting a single payback number with no confidence range in Phase 1.
 - Converting released hours straight into money at a loaded rate and calling the result a saving — a CFO makes that distinction in the first meeting, and a report that blurs it loses the room.
+- Filling the realized (Phase 4) column before the system exists. A plan for Phase 4 written at the start of an engagement has a Baseline, a Target and an empty Realized column — any number in that column is invented, and it will be read as measured.
 - Leaving the assumption that dominates the case in a footnote. If an unvalidated labour rate is carrying the business case, it belongs in the open.
 
 ## Fallback: market benchmarking (when there is no real shadowing yet)

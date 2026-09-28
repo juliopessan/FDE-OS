@@ -33,6 +33,8 @@ Produce:
   client's decision, not yours. Say so plainly and name which one this client
   is actually buying — a CFO makes that distinction in the first meeting, and
   a report that blurs it loses the room.
+- The ROI headline in your opening paragraph is the Expected scenario from
+  your own table, stated identically — hours, percentage and money alike.
 - Every figure labeled Estimated (not Observed), with the assumption behind it
   stated, and the single assumption the whole case is most sensitive to named
   in the open. If an unvalidated labour rate is carrying the business case,

@@ -101,8 +101,8 @@ count it no longer has.
 
 **Write instead** a single line of label text and let Mermaid wrap it.
 
-**Guarded by** the mermaid branch of the code renderer in `markdown.ts`, which
-turns the tag into a space.
+**Guarded by** the mermaid branch of the code renderer in
+`engine/fde_engine/markdown.py`, which turns the tag into a space.
 
 ### ASCII boxes where the report expects a diagram
 
@@ -133,7 +133,7 @@ writing anything, so roughly half the ceiling was gone before the artifact
 started.
 
 **Write instead** — this one is not the agent's to fix. The budget is 24k and
-`generateText()` returns a `truncated` flag from the provider's own stop reason,
+`generate_text()` returns a `truncated` flag from the provider's own stop reason,
 so the pipeline warns instead of persisting half an artifact.
 
 **Owned by** `engine/fde_engine/llm_client.py`.
@@ -163,7 +163,7 @@ platform prompt and its skill disagree, fix the prompt to match the method, and
 check whether the method is also missing something: the capacity-versus-cash
 rule was absent from both and now lives in the skill.
 
-**Owned by** `prompts/assessor.ts` and `roi-calculator/SKILL.md`.
+**Owned by** `prompts/assessor.md` and `roi-calculator/SKILL.md`.
 
 ### Two phases contradicting each other on the same constraint
 
@@ -184,4 +184,57 @@ constraint established in an earlier phase — a region, a system of record, a
 tolerance, a prohibition — is a fact later phases inherit, not a choice they
 may re-make.
 
-**Owned by** `prompts/qa.ts`.
+**Owned by** `prompts/qa.md`.
+
+### Measurements reported for a system that has not been built
+
+**Appeared as** a "realized value" table whose Current column was labeled
+Observed and cited its sources — 12,240 invoices "(SAP Ingestion Log)", a 61.5%
+straight-through rate "(Audit Database)", $1,015.92 "(Actual Azure
+Consumption)" — closing on "the platform has achieved stable production
+operations". Two sections earlier, the same report held go-live under a
+security veto. The next agent then cited those figures as fact.
+
+**Why it fails** worse than any formatting defect: an invented measurement
+reads as evidence. The pipeline runs at the start of an engagement, before
+anything is built, so every figure in it is an estimate, a target or an
+assumption. A sponsor who takes the table at face value is deceived; a
+reviewer who spots it stops trusting every other number in the report.
+
+**Write instead** the report as a template: Baseline from the intake, Target
+from the Assessment's Expected scenario labeled Estimated, and Realized left
+as "Measured after go-live" with the data source that will fill it. Size the
+retainer from the operational surface the earlier phases specified, to be
+confirmed against realized value — not justified by value already "observed".
+
+**Root cause** was the prompt, not the model. It asked for "baseline vs.
+current", a retainer "justified by the observed value" and use cases
+"uncovered during operation", at a point where there is no operation. Asked
+for a current value that does not exist, the model supplied one. No prompt
+said the engagement had not been built yet, so none could stop it; that now
+lives in the shared style guide, because the agent after this one inherited
+the invented numbers. The QA agent cannot catch this one: it runs before both
+agents that produce it.
+
+**Owned by** `prompts/scale_ops.md` and `prompts/_report_style.md`.
+
+### An opening summary that disagrees with its own table
+
+**Appeared as** an Assessment whose first paragraph promised 1,770 released
+hours a month (a 63.2% reduction) above a scenario table whose Expected case
+released 2,555 hours (91.3%). The executive summary quoted the table.
+
+**Why it fails.** The summary is the only paragraph most readers take in, and
+the table is the only thing a skeptical one checks. When they disagree, the
+reader cannot tell which figure the recommendation rests on. The model writes
+the summary first, before it has done the arithmetic the body then does.
+
+**Write instead** the summary after the body, carrying the body's figures
+unchanged; for the Assessment, the Expected scenario from its own table.
+
+**Why QA missed it.** Its prompt asserted that every artifact is internally
+consistent and that contradictions live between them, so it was told not to
+look inside one. It now compares each artifact's headline with its own body.
+
+**Owned by** `prompts/_report_style.md`, `prompts/assessor.md` and
+`prompts/qa.md`.
