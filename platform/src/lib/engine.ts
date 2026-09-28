@@ -26,6 +26,8 @@ export interface EngineResult {
   brief?: Record<string, string>;
   repaired?: string[];
   error?: string;
+  /** Set when the engine refused because another run holds the engagement. */
+  code?: "run_in_progress";
 }
 
 /**

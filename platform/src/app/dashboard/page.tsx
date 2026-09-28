@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 const statusStyle: Record<string, string> = {
   active: "bg-amber text-ink",
+  running: "bg-ink text-paper2 dark:bg-inksoft",
   completed: "bg-lime text-ink dark:text-paper",
   failed: "bg-rust text-paper2",
 };
@@ -51,7 +52,7 @@ export default async function DashboardPage() {
               <Link
                 key={e.id}
                 href={`/dashboard/${e.id}`}
-                className="flex items-center justify-between gap-6 py-6 hover:bg-paper2 dark:bg-inksoft transition-colors px-2 -mx-2"
+                className="flex items-center justify-between gap-6 py-6 hover:bg-paper2 dark:hover:bg-inksoft transition-colors px-2 -mx-2"
               >
                 <div className="min-w-0">
                   <div className="font-medium text-body truncate">{e.customerName}</div>

@@ -192,8 +192,8 @@ Open **http://localhost:3000**.
 ### Verifying your setup
 
 ```bash
-npm run build        # type-check and production build
-npm run test:report  # report sanitiser test suite
+npm run build   # type-check and production build
+npm test        # the engine's test suite: report sanitiser and pipeline
 ```
 
 ### Common problems
@@ -201,7 +201,8 @@ npm run test:report  # report sanitiser test suite
 | Symptom | Cause and fix |
 | --- | --- |
 | `Neither GEMINI_API_KEY nor ANTHROPIC_API_KEY is set` | No key configured yet. Open `/dashboard` and the setup dialog will take one, or fill `.env.local` by hand — it belongs in `platform/`, not the repository root. Editing the file by hand needs a dev server restart; the dialog does not. |
-| Pipeline fails partway with a timeout | Each model call is capped at 90 seconds. Usually provider rate limiting: wait and press Run again. Completed phases are already persisted. |
+| Pipeline fails partway with a timeout | Each model call is capped at 90 seconds. Usually provider rate limiting: wait, then press **Resume from …** on the engagement page. It picks up at the agent that failed; the phases already completed are reused, not paid for again. |
+| "A pipeline run is already in progress" | Another tab, or an earlier click, is running this engagement. The page follows that run on its own. If the engine was killed mid-run, the hold expires after ten minutes of silence and the next run takes over. |
 | `__webpack_modules__[moduleId] is not a function` | Stale build cache, typically after installing a dependency. `rm -rf .next node_modules/.cache` and restart. |
 | Port 3000 already taken | `npm run dev -- --port 3001`. |
 | `npm audit` reports 8 vulnerabilities | Expected, and none of them is reachable in this app. Four are dev-only (esbuild's dev server, pulled in by `drizzle-kit`). The others arrive through Next (postcss, sharp) and drizzle-orm, and each needs input this app never gives them: attacker-controlled CSS, user-uploaded images, or table names taken from user input. They are only fixed in Next 16 and drizzle-orm 0.45, which is a migration, not an `audit fix` — see the note in step 1. |

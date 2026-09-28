@@ -31,15 +31,16 @@ because the client has the intake.
 This is the rule the skill exists for.
 
 When a malformed artifact reaches the report, the fast repair is downstream: a
-sanitiser in `platform/src/lib/report/markdown.ts`, a CSS rule in `render.ts`.
+sanitiser in `engine/fde_engine/markdown.py`, a CSS rule in
+`engine/fde_engine/assets/report.css`.
 Those are worth having — they are a net under a pipeline that cannot be
 re-run for free. But the agent that produced the defect will produce it again on
 the next engagement, and the net has to be widened every time.
 
 So a defect is closed when **both** are true:
 
-1. The prompt that produced it is changed, in `platform/src/lib/agents/prompts/`
-   or the shared `report-style.ts`.
+1. The prompt that produced it is changed, in `engine/fde_engine/prompts/`
+   or the shared `_report_style.md` there.
 2. The case is recorded in [references/examples.md](references/examples.md), with
    what appeared, why it fails, and what should have been written.
 
@@ -71,7 +72,7 @@ missing fact as the more serious defect of the two.
    not as a story about this engagement — no dates, no engagement names, no
    "we found that".
 5. Re-read the analogous passages. A defect that appeared in one phase artifact is
-   usually in three, because the nine prompts share `report-style.ts`.
+   usually in three, because the nine prompts share `_report_style.md`.
 
 ## What this skill does not own
 

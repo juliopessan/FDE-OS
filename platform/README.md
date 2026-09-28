@@ -68,57 +68,67 @@ with the sponsor.
    `/api/engagements/:id/report`.
 7. "Export PDF" in the report's header hands the sponsor a PDF. It goes
    through the browser's own print pipeline rather than a headless renderer
-   on the server — no extra dependency, and nothing that would need a
-   different answer once this is running on serverless. The print stylesheet
+   on the server — no extra dependency to install. The print stylesheet
    forces `print-color-adjust: exact`, without which browsers drop
    backgrounds and the dark executive-summary card prints cream-on-white,
    losing the one page a sponsor is guaranteed to read.
+
+If a run stops partway — a provider timeout at the sixth agent, say — the
+button on the engagement page becomes "Resume from <that agent>", and pressing
+it picks up there. The five artifacts already produced are reused as context,
+not paid for again.
 
 ## How it's built
 
 ```
 Browser (dashboard, new-engagement form)
-        │
+        │  polls the engagement while it is running
         ▼
-Next.js API routes  ──▶  SQLite (local file, via Drizzle)
-        │                     stores: engagements, phase_runs, reports
+Next.js API routes  ──────────────▶  SQLite (platform/local.db)
+        │  spawn a subprocess                ▲  engagements, phase_runs, reports
+        ▼                                    │
+Delivery engine (../engine, Python)  ────────┘
+        │  fde_engine/pipeline.py — nine agents in order, each call's
+        │  context = brief + every prior agent's output
+        │  fde_engine/llm_client.py — Gemini first, Claude Haiku fallback
         ▼
-Agent pipeline (src/lib/agents/run-pipeline.ts)
-        │  sequential calls through lib/agents/llm-client.ts, one per agent
-        │  in the roster, each call's context = brief + every prior agent's
-        │  output
-        ▼
-Report renderer (src/lib/report/render.ts)
+Report renderer (fde_engine/render.py)
         │  Markdown → styled HTML, one self-contained document
         ▼
 Consolidated Enterprise Report
 ```
 
-It's a single Next.js app (App Router, TypeScript) — the frontend and the
-API routes live in the same deployable unit, so there's no separate backend
-service to stand up or keep in sync.
+Two halves, split along what each is good at. This Next.js app (App Router,
+TypeScript) is the interface: the forms, the dashboard, the report route. The
+nine agents, the model routing and the report renderer are a Python package in
+[`../engine`](../engine), which the routes call as a subprocess — one JSON
+object back on stdout, progress on stderr, which shows up in the `npm run dev`
+log as it happens. Why a subprocess and not a service is in
+[`../engine/README.md`](../engine/README.md).
 
-State lives in a local SQLite file through Drizzle ORM, using the
-`@libsql/client` driver. That is the whole design, not a development
-shortcut: FDE OS runs on localhost, and what it stores is client discovery
-material — briefs, assessments, architecture, numbers that went into a
-business case. Keeping that in a file on the operator's machine, with no
-hosted database and no third party in the path, is the point.
+State lives in a local SQLite file. The app reads it through Drizzle ORM and
+the `@libsql/client` driver, and owns the schema; the engine reads and writes
+the same tables with the standard library and nothing else, so there is one
+schema definition, not two. Both open whatever `DATABASE_URL` names, so
+pointing the app at another file takes the engine with it. That is the whole
+design, not a development shortcut: FDE OS runs on localhost, and what it
+stores is client discovery material — briefs, assessments, architecture,
+numbers that went into a business case. Keeping that in a file on the
+operator's machine, with no hosted database and no third party in the path, is
+the point.
 
-The libSQL driver is used because it speaks SQLite over a `file:` URL with
-no server process to run, not because a remote database is planned.
-
-Every agent is a system prompt in `src/lib/agents/prompts/`, listed in
-`src/lib/agents/roster.ts` alongside its phase. The roster mirrors the phase
-structure already defined in
+Every agent is a Markdown file in `../engine/fde_engine/prompts/`, listed in
+`prompts/roster.json` alongside its phase. The dashboard imports that same
+JSON for names, phases and verbs, so renaming an agent cannot leave the two
+halves disagreeing; the prompt text itself never reaches the browser. The
+roster mirrors the phase structure already defined in
 [`../specs/agent-roster.md`](../specs/agent-roster.md) — Qualification,
-Assessment, Context Engineering, Engineering, Scale. Phases carry their
-plain English names, with no acronym in front of them. The
-report renderer converts each agent's Markdown output to HTML and wraps it in
-the visual language carried over from the `content-machine` project:
-Helvetica Neue for display type, italic Instrument Serif for accents,
-JetBrains Mono for uppercase micro-labels, on a cream-paper/ink palette with
-lime, amber, and rust accents.
+Assessment, Context Engineering, Engineering, Scale. Phases carry their plain
+English names, with no acronym in front of them. The report renderer converts
+each agent's Markdown output to HTML and wraps it in the visual language
+carried over from the `content-machine` project: Helvetica Neue for display
+type, italic Instrument Serif for accents, JetBrains Mono for uppercase
+micro-labels, on a cream-paper/ink palette with lime, amber, and rust accents.
 
 Motion is used sparingly and never carries meaning on its own: the idle agent
 roster pulses down its nine status dots so the pipeline reads as a sequence
@@ -127,25 +137,35 @@ pipeline returns, and the empty intake box cycles hints for what belongs in a
 discovery document. All three resolve to a static first state under
 `prefers-reduced-motion` and never start a timer.
 
-**Model routing.** `src/lib/agents/llm-client.ts` centralizes every LLM call
-behind one `generateText()` function: Gemini 3.7 Flash first, falling back to
-Claude Haiku 4.5 automatically if the Gemini call errors or `GEMINI_API_KEY`
-isn't set. Nine sequential agent calls plus a synthesis call is enough volume
-per engagement that a fast/cheap primary model matters; the fallback means a
+**One run per engagement at a time.** Every engine command that writes to an
+engagement first marks it `running` with a single conditional `UPDATE`, and
+refuses if another process already holds it — the route answers 409, and the
+page simply keeps following the run already in progress. Without it, a second
+tab, or a reload followed by another click, started a second full pipeline
+beside the first and paid for every agent twice. The mark is refreshed at
+every agent start; one left untouched for ten minutes belongs to a process
+that was killed, and the next run takes it over instead of locking the
+engagement forever.
+
+**Model routing.** `fde_engine/llm_client.py` centralizes every LLM call behind
+one `generate_text()` function: Gemini 3.7 Flash first, falling back to Claude
+Haiku 4.5 automatically if the Gemini call errors or `GEMINI_API_KEY` isn't
+set. Nine sequential agent calls plus a synthesis call is enough volume per
+engagement that a fast/cheap primary model matters; the fallback means a
 missing or rate-limited Gemini key degrades the pipeline instead of breaking
 it. Every phase run records which model actually answered, for the audit
-trail. Each call carries a 90-second timeout — without one, a hung request
-has no way to fail, and a stalled pipeline looks identical to a slow one.
+trail. Each call carries a 90-second timeout — without one, a hung request has
+no way to fail, and a stalled pipeline looks identical to a slow one.
 
 **Reasoning tokens are billed against the output budget.** Gemini 3.x spends
-part of `maxOutputTokens` thinking before it writes anything. Measured on a
+part of `max_output_tokens` thinking before it writes anything. Measured on a
 real agent prompt: 1,315 reasoning tokens against 1,464 visible ones, so
 roughly half the ceiling was gone before the artifact started. On the first
 full engagement this clipped the Scale & Value agent at 7,996 completion
 tokens against an 8,000 ceiling — its artifact ended mid-heading, was stored
 as if complete, and rendered into the report with no error raised anywhere.
-The agent budget is now 24k, and `generateText()` returns a `truncated` flag
-(Gemini `finishReason: MAX_TOKENS`, Anthropic `stop_reason: max_tokens`) so
+The agent budget is now 24k, and `generate_text()` returns a `truncated` flag
+(Gemini `finish_reason: MAX_TOKENS`, Anthropic `stop_reason: max_tokens`) so
 the pipeline warns instead of persisting a half-written artifact silently. A
 budget too tight to fit any answer is also why an empty Gemini response is
 worth naming explicitly rather than treating as a generic failure.
@@ -166,23 +186,24 @@ against you.
 **Mermaid diagrams are a known sharp edge.** Early testing produced diagrams
 that silently failed to render — unquoted node labels containing a literal
 `\n`, and Gantt task names containing a colon (Mermaid's own delimiter
-character). `src/lib/agents/report-style.ts` now gives every agent an
-explicit, strict Mermaid syntax checklist (quote every label, use `<br/>` not
-`\n`, never a bare colon in label or task text, keep diagrams under ~12
-nodes), and the report renderer renders each diagram independently via
-`mermaid.render()` in a try/catch — a syntax error in one diagram falls back
-to a labeled code block showing its source instead of leaving the whole
-report blank past that point. Every diagram is also capped to the same
-max-width/max-height in CSS, so a 20-node architecture diagram and a 4-node
-flowchart read at a consistent size instead of whatever mermaid happened to
-lay out.
+character). The house style every agent is given,
+`fde_engine/prompts/_report_style.md`, carries an explicit, strict Mermaid
+syntax checklist (quote every label, use `<br/>` not `\n`, never a bare colon
+in label or task text, keep diagrams under ~12 nodes), and the report's
+bootstrap script, `fde_engine/assets/report.js`, renders each diagram
+independently via `mermaid.render()` in a try/catch — a syntax error in one
+diagram falls back to a labeled code block showing its source instead of
+leaving the whole report blank past that point. Every diagram is also capped
+to the same max-width/max-height in CSS, so a 20-node architecture diagram and
+a 4-node flowchart read at a consistent size instead of whatever mermaid
+happened to lay out.
 
 **LaTeX gets the same belt-and-braces treatment.** Agents reach for it when
 writing thresholds and units, and nothing here renders maths, so the markup
 arrives verbatim — one engagement produced 144 spans of it, including
 "Processing $\ge 65\%$" in a table meant for a business sponsor. The house
-style guide discourages it and `stripInlineLatex()` in
-`src/lib/report/markdown.ts` translates what still slips through into plain
+style guide discourages it and `strip_inline_latex()` in
+`fde_engine/markdown.py` translates what still slips through into plain
 Unicode (≥, ≤, →, ±, Σ, ≠, linearized fractions).
 
 The delicate half is the inverse mistake: a dollar sign usually means money,
@@ -190,27 +211,33 @@ and turning "$18,500" into "18,500" would quietly corrupt the commercials in
 a client deliverable. Amounts are therefore lifted out *before* any delimiter
 pairing — pairing first mis-associates the signs on a line that mixes both
 ("costs $18,500 at $\ge 85\%$ accuracy") and strands a delimiter in the
-output. `scripts/test-latex-strip.ts` pins the behaviour with 21 cases
+output. `engine/tests/test_markdown.py` pins the behaviour with 28 cases
 covering maths, money, both on one line, adjacent amounts, and the PERT and
 reconciliation formulae the estimation and QA agents actually emit.
 
 ## One honest limitation
 
-The whole pipeline runs synchronously inside a single API request (capped at
-`maxDuration = 300` seconds in `src/app/api/engagements/[id]/run/route.ts`).
-Nine sequential model calls plus the synthesis call comfortably fit inside
-that today, but there's no mid-pipeline resume — if a call in a much larger
-future roster timed out, you'd rerun the whole engagement. There's also no
-auth or multi-tenant isolation yet — one shared database, which matches the
-"solo FDE" scope this implements first, not the multi-FDE platform sketched
-in [`../docs/system-architecture/15-roadmap.md`](../docs/system-architecture/15-roadmap.md).
+The pipeline still runs inside a single API request: the route holds the
+connection open for the three to five minutes the engine takes. Closing the
+tab does not stop the run — the engine is its own process and the database is
+the source of truth, so reopening the page picks the progress back up — but a
+much larger roster would want a job queue rather than a long request. There is
+also no auth or multi-tenant isolation — one shared database, which matches
+the "solo FDE" scope this implements first, not the multi-FDE platform
+sketched in
+[`../docs/system-architecture/15-roadmap.md`](../docs/system-architecture/15-roadmap.md).
 
 ## Stack
 
-- **Next.js 15** (App Router, TypeScript) — frontend + API routes in one app.
+- **Next.js 15** (App Router, TypeScript) — the interface and its API routes.
 - **SQLite (local file) via `@libsql/client` + Drizzle ORM** — see above.
-- **Gemini 3.7 Flash primary, Claude Haiku 4.5 fallback** (`@google/generative-ai`,
-  `@anthropic-ai/sdk`) — powers every agent in the roster.
+- **Python 3.11+ delivery engine** in [`../engine`](../engine), installed with
+  [uv](https://docs.astral.sh/uv/): the agents, model routing and report
+  renderer.
+- **Gemini 3.7 Flash primary, Claude Haiku 4.5 fallback** (`google-genai`,
+  `anthropic`, both in the engine) — powers every agent in the roster.
+- **`markdown-it-py`** with GFM tables, autolinks and task lists — the
+  engine's Markdown renderer.
 - **`pdf-parse` + `mammoth`** — server-side text extraction for uploaded
   `.pdf` and `.docx` discovery documents.
 - **Tailwind CSS** — the `content-machine`-derived visual language described
@@ -225,15 +252,21 @@ in [`../docs/system-architecture/15-roadmap.md`](../docs/system-architecture/15-
 ```bash
 cp .env.example .env.local
 # fill in GEMINI_API_KEY and/or ANTHROPIC_API_KEY; leave DATABASE_URL as
-# file:./local.db for local dev
+# file:./local.db
 npm install
-npx tsx src/lib/db/migrate.ts   # creates local.db with the schema
+(cd ../engine && uv sync)   # the delivery engine
+npm run db:migrate          # creates local.db with the schema
 npm run dev
 ```
 
 Open http://localhost:3000, create an engagement at `/dashboard/new`, then
 run its pipeline from the engagement detail page. The consolidated report is
 served at `/api/engagements/:id/report`.
+
+```bash
+npm run build   # type-check and production build
+npm test        # the engine's test suite (pytest, through uv)
+```
 
 Keep the checkout outside any cloud-synced folder (iCloud Drive's Desktop &
 Documents, Dropbox, OneDrive). The sync daemon intercepts file access, and on
@@ -243,18 +276,23 @@ copies appearing — symptoms that look like disk corruption and are not.
 
 ### Working on an engagement that already ran
 
-- `npx tsx scripts/regenerate-report.ts <engagementId>` re-synthesizes the
+From `../engine`:
+
+- `uv run fde-engine regenerate-report <engagementId>` re-synthesizes the
   executive summary and re-renders the HTML from the already-stored phase
   outputs — use it after editing the report template or a stored artifact,
   and skip re-running the full billed pipeline. `POST
   /api/engagements/:id/regenerate-report` does the same thing over HTTP.
-- `npx tsx scripts/repair-truncated.ts <engagementId> <agentKey>` re-runs one
-  agent and everything downstream of it, rebuilding the context chain exactly
-  as the pipeline would. For when a single artifact is bad — truncated, say —
-  and the agents after it consumed that bad text as context.
-- `npx tsx scripts/test-latex-strip.ts` checks the report sanitiser. Worth
-  running after touching `stripInlineLatex()`, since its failure mode is
-  silent corruption of figures rather than an error.
+- `uv run fde-engine repair <engagementId> <agentKey>` re-runs one agent and
+  everything downstream of it, rebuilding the context chain exactly as the
+  pipeline would. For when a single artifact is bad — truncated, say — and the
+  agents after it consumed that bad text as context. It does not re-render the
+  report, so the repair can be read before `regenerate-report` publishes it.
+- `uv run fde-engine run <engagementId>` is what the Run button calls. It
+  resumes at the first agent with no completed artifact, so on a finished
+  engagement it only re-synthesizes.
+
+The full command list is in [`../engine/README.md`](../engine/README.md).
 
 ## Configuring the model key
 
@@ -262,7 +300,7 @@ On first run the dashboard shows a setup dialog when neither provider is
 configured. It verifies the key against the provider before saving anything —
 both checks list models rather than generating text, so they cost no tokens and
 still fail on a typo — then writes it to `.env.local` and applies it to the
-running process, so no restart is needed.
+running process, so no restart is needed. The engine reads the same file.
 
 Three deliberate choices sit behind it:
 

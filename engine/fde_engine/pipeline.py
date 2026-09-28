@@ -1,9 +1,11 @@
 """The nine-agent pipeline.
 
-Ported from platform/src/lib/agents/run-pipeline.ts. Deliberately sequential:
-each agent reads every artifact produced before it, which is the whole point of
-the roster order and the reason context grows from about 1.5k tokens at the
-first agent to 39k at the ninth.
+Deliberately sequential: each agent reads every artifact produced before it,
+which is the whole point of the roster order and the reason context grows from
+about 1.5k tokens at the first agent to 39k at the ninth.
+
+Every command that writes to an engagement holds it for its whole length (see
+`_claimed`), so two of them never interleave on the same engagement.
 """
 
 from __future__ import annotations
@@ -12,6 +14,8 @@ import json
 import logging
 import re
 import sqlite3
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 
 from . import db as store
 from .llm_client import GenerateResult, generate_text
@@ -69,6 +73,50 @@ def _joined(phase_reports: list[PhaseReport]) -> str:
     )
 
 
+@contextmanager
+def _claimed(
+    conn: sqlite3.Connection, engagement_id: str, *, on_success: str | None = None
+) -> Iterator[None]:
+    """Hold the engagement for the length of a command.
+
+    Released on the way out whatever happens: to `on_success` when the command
+    finished and one is given, otherwise back to the status it had before. A
+    failed run therefore leaves the engagement resumable rather than stuck.
+    """
+    prior = store.claim_engagement(conn, engagement_id)
+    try:
+        yield
+    except BaseException:
+        store.release_engagement(conn, engagement_id, prior)
+        raise
+    store.release_engagement(conn, engagement_id, on_success or prior)
+
+
+def _latest_outputs(
+    conn: sqlite3.Connection, engagement_id: str
+) -> dict[str, sqlite3.Row]:
+    """The newest completed run per agent.
+
+    A re-run or a repair leaves several rows per agent, and taking the first
+    match would rebuild context from whichever attempt the database returned
+    first — including the truncated one that prompted the repair.
+    """
+    latest: dict[str, sqlite3.Row] = {}
+    for row in store.completed_runs(conn, engagement_id):  # oldest first
+        latest[row["agent_key"]] = row
+    return latest
+
+
+def _stored(agent: AgentDefinition, row: sqlite3.Row) -> PhaseReport:
+    return PhaseReport(
+        agent_name=agent.name,
+        phase_label=agent.phase_label,
+        output=row["output_markdown"],
+        started_at=row["started_at"],
+        completed_at=row["completed_at"],
+    )
+
+
 def _run_agent(
     agent: AgentDefinition, brief: str, prior: list[PhaseReport]
 ) -> GenerateResult:
@@ -95,14 +143,73 @@ def _run_agent(
     return result
 
 
+def _run_agents(
+    conn: sqlite3.Connection,
+    engagement_id: str,
+    brief: str,
+    agents: Sequence[AgentDefinition],
+    prior: list[PhaseReport],
+) -> list[str]:
+    """Run `agents` in order, appending each artifact to `prior` as context.
+
+    `prior` is extended in place, so on return it holds the full chain the
+    synthesis reads. Returns the keys of the agents that ran.
+    """
+    ran: list[str] = []
+    for agent in agents:
+        # Also the claim's heartbeat: updated_at moves at every agent start.
+        store.set_engagement_phase(conn, engagement_id, agent.phase_key)
+        run_id, started_at = store.start_phase_run(
+            conn,
+            engagement_id=engagement_id,
+            phase_key=agent.phase_key,
+            agent_key=agent.key,
+            agent_name=agent.name,
+            model=agent.model,
+        )
+
+        try:
+            result = _run_agent(agent, brief, prior)
+        except Exception as err:
+            store.fail_phase_run(conn, run_id, str(err))
+            raise
+
+        completed_at = store.complete_phase_run(
+            conn,
+            run_id,
+            model=result.model,
+            output_markdown=result.text,
+            prompt_tokens=result.prompt_tokens,
+            completion_tokens=result.completion_tokens,
+        )
+
+        prior.append(
+            PhaseReport(
+                agent_name=agent.name,
+                phase_label=agent.phase_label,
+                output=result.text,
+                started_at=started_at,
+                completed_at=completed_at,
+            )
+        )
+        ran.append(agent.key)
+        log.info("engagement=%s completed %s", engagement_id, agent.key)
+    return ran
+
+
 def _synthesize_and_render(
     conn: sqlite3.Connection,
     engagement: dict[str, object],
     phase_reports: list[PhaseReport],
-    version: int,
 ) -> str:
-    """Master orchestrator, then the HTML, then the stored report row."""
+    """Master orchestrator, then the HTML, then a new report version.
+
+    The version is always the next one. It used to be passed in, and the
+    pipeline passed a literal 1, so a second run of the same engagement stored
+    a second "version 1" beside the first.
+    """
     engagement_id = str(engagement["id"])
+    version = store.next_report_version(conn, engagement_id)
     log.info("engagement=%s version=%d starting master synthesis", engagement_id, version)
 
     synthesis = generate_text(
@@ -138,49 +245,37 @@ def _synthesize_and_render(
 def run_engagement_pipeline(
     conn: sqlite3.Connection, engagement_id: str
 ) -> str:
-    """Run all nine agents in order, then synthesize and store the report."""
+    """Take the pipeline to the end, then synthesize and store the report.
+
+    Starts at the first agent with no completed artifact and reuses the ones
+    before it. On a fresh engagement that is the first agent, so this is the
+    full run. After a failure — a timeout at the sixth agent, say — it is the
+    sixth, and the five artifacts already paid for are not paid for again.
+
+    To redo agents that did complete, use `repair_phase`: it re-runs from the
+    agent you name regardless of what is stored.
+    """
     engagement = store.get_engagement(conn, engagement_id)
-    brief = _engagement_brief(engagement)
-    prior: list[PhaseReport] = []
+    roster = agent_roster()
 
-    for agent in agent_roster():
-        store.set_engagement_phase(conn, engagement_id, agent.phase_key)
-        run_id, started_at = store.start_phase_run(
-            conn,
-            engagement_id=engagement_id,
-            phase_key=agent.phase_key,
-            agent_key=agent.key,
-            agent_name=agent.name,
-            model=agent.model,
+    with _claimed(conn, engagement_id, on_success="completed"):
+        latest = _latest_outputs(conn, engagement_id)
+        start = next(
+            (i for i, a in enumerate(roster) if a.key not in latest), len(roster)
         )
-
-        try:
-            result = _run_agent(agent, brief, prior)
-        except Exception as err:
-            store.fail_phase_run(conn, run_id, str(err))
-            raise
-
-        completed_at = store.complete_phase_run(
-            conn,
-            run_id,
-            model=result.model,
-            output_markdown=result.text,
-            prompt_tokens=result.prompt_tokens,
-            completion_tokens=result.completion_tokens,
-        )
-
-        prior.append(
-            PhaseReport(
-                agent_name=agent.name,
-                phase_label=agent.phase_label,
-                output=result.text,
-                started_at=started_at,
-                completed_at=completed_at,
+        if start:
+            log.info(
+                "engagement=%s resuming at %s, reusing %d stored artifacts",
+                engagement_id,
+                roster[start].key if start < len(roster) else "synthesis",
+                start,
             )
-        )
 
-    summary = _synthesize_and_render(conn, engagement, prior, 1)
-    store.set_engagement_phase(conn, engagement_id, "scale", status="completed")
+        prior = [_stored(a, latest[a.key]) for a in roster[:start]]
+        brief = _engagement_brief(engagement)
+        _run_agents(conn, engagement_id, brief, roster[start:], prior)
+        summary = _synthesize_and_render(conn, engagement, prior)
+
     return summary
 
 
@@ -191,30 +286,16 @@ def regenerate_report(conn: sqlite3.Connection, engagement_id: str) -> str:
     synthesis call rather than a full pipeline run.
     """
     engagement = store.get_engagement(conn, engagement_id)
-    rows = store.completed_runs(conn, engagement_id)
 
-    phase_reports: list[PhaseReport] = []
-    for agent in agent_roster():
-        # An engagement re-run — or a repair of a truncated phase — leaves
-        # several rows per agent. Taking the first match would rebuild the
-        # report from whichever attempt the database happened to return first,
-        # including the truncated one that prompted the repair. Take the newest.
-        matches = [r for r in rows if r["agent_key"] == agent.key]
-        if not matches:
-            raise LookupError(f"Missing completed output for agent {agent.key}")
-        run = max(matches, key=lambda r: r["completed_at"])
-        phase_reports.append(
-            PhaseReport(
-                agent_name=agent.name,
-                phase_label=agent.phase_label,
-                output=run["output_markdown"],
-                started_at=run["started_at"],
-                completed_at=run["completed_at"],
-            )
-        )
+    with _claimed(conn, engagement_id):
+        latest = _latest_outputs(conn, engagement_id)
+        phase_reports: list[PhaseReport] = []
+        for agent in agent_roster():
+            if agent.key not in latest:
+                raise LookupError(f"Missing completed output for agent {agent.key}")
+            phase_reports.append(_stored(agent, latest[agent.key]))
 
-    version = store.next_report_version(conn, engagement_id)
-    return _synthesize_and_render(conn, engagement, phase_reports, version)
+        return _synthesize_and_render(conn, engagement, phase_reports)
 
 
 #: The brief is six short fields; anything longer is the model padding.
@@ -263,61 +344,19 @@ def repair_phase(
         raise LookupError(f"Unknown agent: {from_agent_key}. One of: {', '.join(keys)}")
 
     engagement = store.get_engagement(conn, engagement_id)
-    brief = _engagement_brief(engagement)
     start = keys.index(from_agent_key)
 
-    # Everything before the repair point is context and is reused as stored.
-    rows = store.completed_runs(conn, engagement_id)
-    prior: list[PhaseReport] = []
-    for agent in roster[:start]:
-        matches = [r for r in rows if r["agent_key"] == agent.key]
-        if not matches:
-            raise LookupError(f"Missing completed output for upstream agent {agent.key}")
-        run = max(matches, key=lambda r: r["completed_at"])
-        prior.append(
-            PhaseReport(
-                agent_name=agent.name,
-                phase_label=agent.phase_label,
-                output=run["output_markdown"],
-                started_at=run["started_at"],
-                completed_at=run["completed_at"],
-            )
-        )
+    with _claimed(conn, engagement_id):
+        # Everything before the repair point is context and is reused as stored.
+        latest = _latest_outputs(conn, engagement_id)
+        prior: list[PhaseReport] = []
+        for agent in roster[:start]:
+            if agent.key not in latest:
+                raise LookupError(
+                    f"Missing completed output for upstream agent {agent.key}"
+                )
+            prior.append(_stored(agent, latest[agent.key]))
 
-    repaired: list[str] = []
-    for agent in roster[start:]:
-        run_id, started_at = store.start_phase_run(
-            conn,
-            engagement_id=engagement_id,
-            phase_key=agent.phase_key,
-            agent_key=agent.key,
-            agent_name=agent.name,
-            model=agent.model,
+        return _run_agents(
+            conn, engagement_id, _engagement_brief(engagement), roster[start:], prior
         )
-        try:
-            result = _run_agent(agent, brief, prior)
-        except Exception as err:
-            store.fail_phase_run(conn, run_id, str(err))
-            raise
-
-        completed_at = store.complete_phase_run(
-            conn,
-            run_id,
-            model=result.model,
-            output_markdown=result.text,
-            prompt_tokens=result.prompt_tokens,
-            completion_tokens=result.completion_tokens,
-        )
-        prior.append(
-            PhaseReport(
-                agent_name=agent.name,
-                phase_label=agent.phase_label,
-                output=result.text,
-                started_at=started_at,
-                completed_at=completed_at,
-            )
-        )
-        repaired.append(agent.key)
-        log.info("repaired %s", agent.key)
-
-    return repaired

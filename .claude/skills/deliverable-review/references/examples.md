@@ -27,7 +27,7 @@ still open and who resolves it, the next step and what it needs from the client.
 The underlying facts are genuinely useful; only the framing and the addressee
 were wrong.
 
-**Owned by** `report-style.ts` → `CLOSING_SECTION_INSTRUCTIONS`.
+**Owned by** `prompts/_closing_section.md`.
 
 ### The same section asked for twice
 
@@ -39,9 +39,9 @@ guide and a separate block — so the agent satisfied both. When two prompts
 overlap, agents do not choose; they comply twice.
 
 **Write instead** one instruction owning one section. When adding a formatting
-rule, search `report-style.ts` for an existing rule on the same surface first.
+rule, search `prompts/_report_style.md` for an existing rule on the same surface first.
 
-**Owned by** `report-style.ts`.
+**Owned by** `prompts/_report_style.md`.
 
 ---
 
@@ -58,8 +58,8 @@ client sees a wall of `|`. It reached a client deliverable this way.
 
 **Write instead** one row per line, always — including the delimiter.
 
-**Owned by** `report-style.ts`. **Guarded by** `normalizeInlineTables` in
-`platform/src/lib/report/markdown.ts`, which splits the body back into rows by
+**Owned by** `prompts/_report_style.md`. **Guarded by** `normalize_inline_tables` in
+`engine/fde_engine/markdown.py`, which splits the body back into rows by
 counting cells against the header.
 
 ### A delimiter row with more cells than the table has columns
@@ -87,8 +87,8 @@ the commercials.
 **Write instead** plain text: `≥ 85%`, `pages`, `(O + 4M + P) / 6`. Reserve `$`
 for actual amounts.
 
-**Owned by** `report-style.ts`. **Guarded by** `stripInlineLatex`, with the
-money cases pinned in `platform/scripts/test-latex-strip.ts`.
+**Owned by** `prompts/_report_style.md`. **Guarded by** `strip_inline_latex`, with the
+money cases pinned in `engine/tests/test_markdown.py`.
 
 ### `<br/>` inside a Mermaid node label
 
@@ -116,7 +116,7 @@ the same job in one document reads as two authors, which is exactly what it is.
 to a table when a diagram's syntax is uncertain; ASCII art is not the third
 option.
 
-**Owned by** `report-style.ts`.
+**Owned by** `prompts/_report_style.md`.
 
 ---
 
@@ -136,7 +136,7 @@ started.
 `generateText()` returns a `truncated` flag from the provider's own stop reason,
 so the pipeline warns instead of persisting half an artifact.
 
-**Owned by** `platform/src/lib/agents/llm-client.ts`.
+**Owned by** `engine/fde_engine/llm_client.py`.
 
 ### A single ROI figure presented as the answer
 

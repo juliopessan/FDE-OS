@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { db } from "./client";
 import { phaseRuns, reports } from "./schema";
 
@@ -9,16 +9,27 @@ import { phaseRuns, reports } from "./schema";
  * wanted to list phase runs pulled in the model client and every agent prompt
  * behind it. The pipeline now runs in the Python engine; what stayed behind is
  * this — plain queries against tables Drizzle owns.
+ *
+ * Both queries order explicitly. SQLite returns rows in whatever order the
+ * plan produces, which is usually insertion order and is not promised to be —
+ * and "usually" is not good enough for "which report is the latest".
  */
 
+/** Oldest first, so a caller that keys by agent keeps the newest attempt. */
 export async function getEngagementRuns(engagementId: string) {
-  return db.select().from(phaseRuns).where(eq(phaseRuns.engagementId, engagementId));
+  return db
+    .select()
+    .from(phaseRuns)
+    .where(eq(phaseRuns.engagementId, engagementId))
+    .orderBy(asc(phaseRuns.startedAt));
 }
 
 export async function getLatestReport(engagementId: string) {
-  const rows = await db
+  const [latest] = await db
     .select()
     .from(reports)
-    .where(eq(reports.engagementId, engagementId));
-  return rows.at(-1);
+    .where(eq(reports.engagementId, engagementId))
+    .orderBy(desc(reports.version))
+    .limit(1);
+  return latest;
 }

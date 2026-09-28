@@ -61,7 +61,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    run = sub.add_parser("run", help="Run the nine-agent pipeline on an engagement.")
+    run = sub.add_parser(
+        "run",
+        help="Run the pipeline to the end, resuming at the first agent without "
+        "a completed artifact.",
+    )
     run.add_argument("engagement_id")
 
     regen = sub.add_parser(
@@ -96,8 +100,10 @@ def main(argv: list[str] | None = None) -> int:
         format="[%(name)s] %(message)s",
     )
 
-    db_path = args.db or store.default_db_path()
+    # The env file first: it may carry DATABASE_URL, which the default path
+    # reads.
     _load_env_file(store.default_env_path())
+    db_path = args.db or store.default_db_path()
 
     try:
         if args.command == "roster":
@@ -133,6 +139,12 @@ def main(argv: list[str] | None = None) -> int:
                     else regenerate_report(conn, args.engagement_id)
                 )
             payload = {"ok": True, "executiveSummary": summary}
+    except store.RunInProgressError as err:
+        # Not a failure: the other run is fine. The code lets the app answer
+        # 409 and keep polling instead of showing an error.
+        json.dump({"ok": False, "error": str(err), "code": "run_in_progress"}, sys.stdout)
+        sys.stdout.write("\n")
+        return 1
     except Exception as err:  # noqa: BLE001 — the boundary reports, never raises
         # The caller is a route handler that will show this to a person, so the
         # message matters more than the traceback. The traceback still goes to

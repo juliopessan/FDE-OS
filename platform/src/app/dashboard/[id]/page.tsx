@@ -53,11 +53,17 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     load();
   }, [load]);
 
+  // The engine marks the engagement 'running' in the database for as long as
+  // it holds it. Polling on that, not only on this tab's own request, is what
+  // keeps a reload mid-run showing progress instead of an idle Run button.
+  const inFlight = data?.engagement.status === "running";
+  const polling = running || inFlight;
+
   useEffect(() => {
-    if (!running) return;
+    if (!polling) return;
     const t = setInterval(load, 3000);
     return () => clearInterval(t);
-  }, [running, load]);
+  }, [polling, load]);
 
   async function handleRun() {
     setRunning(true);
@@ -65,7 +71,9 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     const res = await fetch(`/api/engagements/${id}/run`, { method: "POST" });
     const body = await res.json();
     setRunning(false);
-    if (!res.ok || !body.ok) {
+    // 409 means another tab's run holds the engagement. That run is fine, and
+    // the poll above is already following it — nothing here failed.
+    if (res.status !== 409 && (!res.ok || !body.ok)) {
       setError(body.error ?? "Pipeline run failed.");
     }
     load();
@@ -82,8 +90,19 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
   }
 
   const { engagement, runs, report } = data;
+  // Runs arrive oldest first, so the Map keeps each agent's newest attempt.
   const runByAgent = new Map(runs.map((r) => [r.agentKey, r]));
   const pipelineDone = engagement.status === "completed" && report;
+
+  // The engine resumes at the first agent with no completed artifact, and the
+  // button says so — "Run" on a half-finished engagement reads as starting
+  // over, and the whole point is that the finished half is not paid for twice.
+  const completed = new Set(runs.filter((r) => r.status === "completed").map((r) => r.agentKey));
+  const resumeFrom =
+    completed.size > 0 ? AGENT_ROSTER.find((a) => !completed.has(a.key)) : undefined;
+  const lastFailure = !polling
+    ? [...runByAgent.values()].find((r) => r.status === "failed")
+    : undefined;
   const totalElapsed = formatTotalElapsed(runs);
   const consumption = summarizeConsumption(runs);
 
@@ -102,10 +121,14 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
           {!pipelineDone && (
             <button
               onClick={handleRun}
-              disabled={running || engagement.status === "completed"}
+              disabled={polling || engagement.status === "completed"}
               className="mono-face text-label tracking-[0.12em] uppercase bg-ink text-paper px-6 py-4 hover:bg-rust transition-colors disabled:opacity-50"
             >
-              {running ? "Running pipeline…" : "Run agent pipeline →"}
+              {polling
+                ? "Running pipeline…"
+                : resumeFrom
+                  ? `Resume from ${resumeFrom.name} →`
+                  : "Run agent pipeline →"}
             </button>
           )}
           {pipelineDone && (
@@ -120,7 +143,15 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
           )}
         </div>
 
-        {error && <p className="mt-4 text-rustink text-small">{error}</p>}
+        {error ? (
+          <p className="mt-4 text-rustink text-small">{error}</p>
+        ) : lastFailure?.errorMessage ? (
+          // The request that failed may belong to a tab closed long ago. The
+          // reason is in the database, so it survives the reload.
+          <p className="mt-4 text-rustink text-small max-w-[70ch]">
+            {lastFailure.agentName} stopped: {lastFailure.errorMessage}
+          </p>
+        ) : null}
 
         <div className="mt-14">
           <Eyebrow>Pipeline status</Eyebrow>

@@ -1,9 +1,9 @@
-"""The sanitiser cases, ported verbatim from the TypeScript suite.
+"""The sanitiser cases.
 
-Extracted from platform/scripts/test-latex-strip.ts by evaluating its case
-arrays rather than retyping them, so the two implementations are held to
-literally the same expectations. When a case is added on either side, add it on
-both — a divergence here is the port drifting.
+They came across from the TypeScript suite by evaluating its case arrays rather
+than retyping them, which held the port to literally the same expectations.
+That suite is gone; these are the only cases now, so a rule added to
+markdown.py without one here is a rule nothing is holding.
 """
 
 import pytest

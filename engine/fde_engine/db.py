@@ -15,7 +15,7 @@ from __future__ import annotations
 import os
 import secrets
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 #: nanoid's default alphabet and length, so ids from either runtime look alike.
@@ -28,15 +28,20 @@ def new_id(size: int = 21) -> str:
 
 def now_iso() -> str:
     """The ISO-8601 stamp the app writes, so both runtimes sort together."""
-    return (
-        datetime.now(timezone.utc)
-        .isoformat(timespec="milliseconds")
-        .replace("+00:00", "Z")
-    )
+    return _iso(datetime.now(timezone.utc))
+
+
+_PLATFORM_DIR = Path(__file__).resolve().parents[2] / "platform"
 
 
 def default_db_path() -> Path:
-    """platform/local.db, unless FDE_DB_PATH says otherwise.
+    """The database the app is using.
+
+    FDE_DB_PATH first, for pointing the engine alone somewhere else. Then the
+    app's own DATABASE_URL, which the engine inherits when the app spawns it —
+    without reading it, an app started against another file would show one
+    database while the engine wrote to platform/local.db. Relative `file:`
+    URLs resolve against platform/, which is where the app runs.
 
     The engine is a sibling of the app rather than a service with its own
     store: the engagement data belongs to whoever is running the pipeline, and
@@ -44,7 +49,11 @@ def default_db_path() -> Path:
     """
     if env := os.environ.get("FDE_DB_PATH"):
         return Path(env).expanduser()
-    return Path(__file__).resolve().parents[2] / "platform" / "local.db"
+    url = os.environ.get("DATABASE_URL", "")
+    if url.startswith("file:"):
+        path = Path(url.removeprefix("file:")).expanduser()
+        return path if path.is_absolute() else (_PLATFORM_DIR / path).resolve()
+    return _PLATFORM_DIR / "local.db"
 
 
 def default_env_path() -> Path:
@@ -56,7 +65,7 @@ def default_env_path() -> Path:
     """
     if env := os.environ.get("FDE_ENV_FILE"):
         return Path(env).expanduser()
-    return Path(__file__).resolve().parents[2] / "platform" / ".env.local"
+    return _PLATFORM_DIR / ".env.local"
 
 
 def connect(path: Path | None = None) -> sqlite3.Connection:
@@ -104,6 +113,71 @@ def set_engagement_phase(
             "UPDATE engagements SET phase = ?, status = ?, updated_at = ? WHERE id = ?",
             (phase, status, now_iso(), engagement_id),
         )
+
+
+class RunInProgressError(RuntimeError):
+    """Another engine process is already working on this engagement."""
+
+
+#: How long a claim survives without a heartbeat before it is presumed dead.
+#: The heartbeat is `updated_at`, refreshed at every agent start. One agent is
+#: at most two 90-second calls (Gemini, then the Haiku fallback), so ten
+#: minutes of silence means the process is gone, not slow.
+CLAIM_STALE_AFTER = timedelta(minutes=10)
+
+
+def _iso(moment: datetime) -> str:
+    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def claim_engagement(conn: sqlite3.Connection, engagement_id: str) -> str:
+    """Mark an engagement as being worked on, or refuse. Returns the prior status.
+
+    A single conditional UPDATE is the lock, so two callers racing for the same
+    engagement cannot both win: SQLite applies one, and the other matches no
+    row. Without it, a second browser tab — or a reload followed by another
+    click — started a second full pipeline beside the first, paying for every
+    agent twice and interleaving both attempts in phase_runs.
+
+    A claim older than CLAIM_STALE_AFTER is taken over rather than honoured.
+    The only way a claim outlives its process is a hard kill, and the
+    alternative is an engagement nobody can ever run again.
+    """
+    prior = str(get_engagement(conn, engagement_id)["status"])
+    now = datetime.now(timezone.utc)
+    # Both sides of the comparison are written by this module in the same ISO
+    # format, because only this module ever sets status = 'running'.
+    claimed = conn.execute(
+        "UPDATE engagements SET status = 'running', updated_at = ?"
+        " WHERE id = ? AND (status != 'running' OR updated_at < ?)",
+        (_iso(now), engagement_id, _iso(now - CLAIM_STALE_AFTER)),
+    ).rowcount
+    if not claimed:
+        raise RunInProgressError(
+            "A pipeline run is already in progress for this engagement. "
+            "Wait for it to finish; the page updates on its own."
+        )
+
+    # Holding the claim means nothing else is running, so any phase still
+    # marked 'running' belongs to a process that died. Left alone, the
+    # dashboard would show it spinning forever.
+    conn.execute(
+        "UPDATE phase_runs SET status = 'failed', completed_at = ?,"
+        " error_message = 'Interrupted: the engine stopped before this phase finished.'"
+        " WHERE engagement_id = ? AND status = 'running'",
+        (_iso(now), engagement_id),
+    )
+    # Taking over a stale claim: the engagement was mid-run, not finished.
+    return prior if prior != "running" else "active"
+
+
+def release_engagement(
+    conn: sqlite3.Connection, engagement_id: str, status: str
+) -> None:
+    conn.execute(
+        "UPDATE engagements SET status = ?, updated_at = ? WHERE id = ?",
+        (status, now_iso(), engagement_id),
+    )
 
 
 def start_phase_run(
@@ -159,6 +233,7 @@ def fail_phase_run(conn: sqlite3.Connection, run_id: str, message: str) -> None:
 
 
 def completed_runs(conn: sqlite3.Connection, engagement_id: str) -> list[sqlite3.Row]:
+    """Every completed attempt, oldest first, so the last one per agent wins."""
     return conn.execute(
         "SELECT * FROM phase_runs WHERE engagement_id = ? AND output_markdown IS NOT NULL"
         " AND completed_at IS NOT NULL ORDER BY completed_at",

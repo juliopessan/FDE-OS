@@ -38,11 +38,21 @@ dialog writes, so there is one place to set a key rather than two.
 
 ```bash
 uv run fde-engine roster                      # the nine agents, in pipeline order
-uv run fde-engine run <engagement-id>         # the full pipeline (under $1, 3–5 min)
+uv run fde-engine run <engagement-id>         # the pipeline to the end (under $1, 3–5 min)
 uv run fde-engine regenerate-report <id>      # re-render from artifacts already paid for
 uv run fde-engine repair <id> <agent-key>     # re-run one agent and everything after it
 uv run fde-engine extract-brief < intake.md   # a discovery document to the six fields
 ```
+
+`run` starts at the first agent with no completed artifact. On a fresh
+engagement that is the whole pipeline; after a failure it is the agent that
+failed, and the ones before it are reused rather than paid for again. On a
+finished engagement it only re-synthesizes.
+
+Every command that writes holds the engagement while it works — a single
+conditional `UPDATE` sets its status to `running` — and a second one for the
+same engagement is refused with `"code": "run_in_progress"`. A hold nobody has
+refreshed in ten minutes belonged to a killed process and is taken over.
 
 `repair` re-runs the agents downstream of the one you name, not just that one:
 a later agent consumed the bad artifact as context, so repairing in isolation
@@ -53,8 +63,10 @@ read before it is published.
 Every command prints one JSON object on stdout. Progress and tracebacks go to
 stderr, so the app can stream them into its log without touching the result.
 
-`--db` points at a different engagement database — useful for trying something
-against a copy without touching your own:
+The database is the one the app uses: `FDE_DB_PATH` if set, otherwise the
+app's `DATABASE_URL` (relative `file:` paths resolve against `platform/`),
+otherwise `platform/local.db`. `--db` overrides all three for one command —
+useful for trying something against a copy without touching your own:
 
 ```bash
 cp ../platform/local.db /tmp/copy.db
@@ -86,6 +98,12 @@ arrays rather than retyping them, which is how the port was held to literally
 the same expectations while both existed. That suite is gone now and these are
 the only ones, so a rule added to `markdown.py` without a case here is a rule
 nothing is holding.
+
+`test_pipeline.py` replaces the model with a fake and checks the bookkeeping
+around it: which agents run on a resume, what context they receive, that each
+report is a new version, and that a second caller is refused while a run holds
+the engagement. None of that depends on what a model says, so none of it
+needs a paid call. `npm test` in `platform/` runs the same suite.
 
 ## What stayed in TypeScript
 
