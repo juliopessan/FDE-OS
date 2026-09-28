@@ -47,7 +47,14 @@ export const reports = sqliteTable("reports", {
     .notNull()
     .references(() => engagements.id, { onDelete: "cascade" }),
   version: integer("version").notNull().default(1),
-  htmlContent: text("html_content").notNull(),
+  // The rendered document is never the source of truth here — the engine
+  // renders fresh from this markdown and the stored phase artifacts on every
+  // view, so a template or sanitiser fix reaches every past report for free.
+  // Nullable because a report written before this column existed has no
+  // markdown to render from; the report route falls back to htmlContent for
+  // those, frozen as they were on the day they were generated.
+  executiveSummaryMarkdown: text("executive_summary_markdown"),
+  htmlContent: text("html_content"),
   generatedAt: text("generated_at")
     .notNull()
     .default(sql`(current_timestamp)`),

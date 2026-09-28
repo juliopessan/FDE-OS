@@ -39,7 +39,8 @@ dialog writes, so there is one place to set a key rather than two.
 ```bash
 uv run fde-engine roster                      # the nine agents, in pipeline order
 uv run fde-engine run <engagement-id>         # the pipeline to the end (under $1, 3–5 min)
-uv run fde-engine regenerate-report <id>      # re-render from artifacts already paid for
+uv run fde-engine regenerate-report <id>      # re-synthesize from artifacts already paid for
+uv run fde-engine render-report <id>          # rebuild the HTML — free, no model call
 uv run fde-engine repair <id> <agent-key>     # re-run one agent and everything after it
 uv run fde-engine extract-brief < intake.md   # a discovery document to the six fields
 ```
@@ -56,9 +57,20 @@ refreshed in ten minutes belonged to a killed process and is taken over.
 
 `repair` re-runs the agents downstream of the one you name, not just that one:
 a later agent consumed the bad artifact as context, so repairing in isolation
-leaves eight artifacts quoting text that no longer exists. It does not
-re-render the report — that stays `regenerate-report`'s job, so a repair can be
-read before it is published.
+leaves eight artifacts quoting text that no longer exists.
+
+`regenerate-report` and `render-report` split what used to be one step,
+because only one of them costs anything. `regenerate-report` makes a model
+call — the Master Orchestrator re-reads the phase artifacts and writes a new
+executive summary — so it is worth running only when an artifact actually
+changed underneath it, as after a `repair`. `render-report` makes none: it
+rebuilds the HTML from the executive summary and phase artifacts already on
+disk, which is what `platform`'s `/api/engagements/:id/report` route calls on
+every view. That split is *why* a template or markdown-sanitiser fix reaches
+every report ever generated for free — the HTML was never the source of
+truth, and nothing needs re-running to pick the fix up. A report from before
+this split has no stored summary to render from; `render-report` says so, and
+the app falls back to that report's originally-rendered HTML.
 
 Every command prints one JSON object on stdout. Progress and tracebacks go to
 stderr, so the app can stream them into its log without touching the result.

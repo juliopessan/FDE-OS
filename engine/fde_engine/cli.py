@@ -22,6 +22,7 @@ from . import db as store
 from .pipeline import (
     extract_brief,
     regenerate_report,
+    render_report,
     repair_phase,
     run_engagement_pipeline,
 )
@@ -70,9 +71,16 @@ def main(argv: list[str] | None = None) -> int:
 
     regen = sub.add_parser(
         "regenerate-report",
-        help="Re-synthesize and re-render from artifacts already produced.",
+        help="Re-synthesize from artifacts already produced — one model call.",
     )
     regen.add_argument("engagement_id")
+
+    render = sub.add_parser(
+        "render-report",
+        help="Render the latest report's HTML from stored artifacts. No model "
+        "call: this is what the app calls on every report view.",
+    )
+    render.add_argument("engagement_id")
 
     repair = sub.add_parser(
         "repair",
@@ -130,6 +138,13 @@ def main(argv: list[str] | None = None) -> int:
             with conn:
                 repaired = repair_phase(conn, args.engagement_id, args.agent_key)
             payload = {"ok": True, "repaired": repaired}
+        elif args.command == "render-report":
+            # Read-only and free: no claim taken, so a report can be viewed
+            # while a repair or another run is in progress.
+            conn = store.connect(db_path)
+            with conn:
+                html = render_report(conn, args.engagement_id)
+            payload = {"ok": True, "html": html}
         else:
             conn = store.connect(db_path)
             with conn:

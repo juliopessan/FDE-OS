@@ -250,12 +250,32 @@ def next_report_version(conn: sqlite3.Connection, engagement_id: str) -> int:
 
 
 def insert_report(
-    conn: sqlite3.Connection, *, engagement_id: str, version: int, html: str
+    conn: sqlite3.Connection,
+    *,
+    engagement_id: str,
+    version: int,
+    executive_summary_markdown: str,
 ) -> str:
+    """Store a synthesis result. No HTML — see render_report in pipeline.py.
+
+    The rendered document is never written here. Rendering is deterministic
+    and free (no model call), so it happens at read time from this markdown
+    plus the stored phase artifacts — a template or sanitiser fix then
+    reaches every report ever generated, not just the next one.
+    """
     report_id = new_id()
     conn.execute(
-        "INSERT INTO reports (id, engagement_id, version, html_content)"
+        "INSERT INTO reports (id, engagement_id, version, executive_summary_markdown)"
         " VALUES (?, ?, ?, ?)",
-        (report_id, engagement_id, version, html),
+        (report_id, engagement_id, version, executive_summary_markdown),
     )
     return report_id
+
+
+def latest_report(
+    conn: sqlite3.Connection, engagement_id: str
+) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM reports WHERE engagement_id = ? ORDER BY version DESC LIMIT 1",
+        (engagement_id,),
+    ).fetchone()

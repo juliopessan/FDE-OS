@@ -41,8 +41,8 @@ CREATE TABLE phase_runs (
 );
 CREATE TABLE reports (
   id TEXT PRIMARY KEY, engagement_id TEXT NOT NULL,
-  version INTEGER NOT NULL DEFAULT 1, html_content TEXT NOT NULL,
-  generated_at TEXT NOT NULL DEFAULT (current_timestamp)
+  version INTEGER NOT NULL DEFAULT 1, executive_summary_markdown TEXT,
+  html_content TEXT, generated_at TEXT NOT NULL DEFAULT (current_timestamp)
 );
 """
 
@@ -198,3 +198,57 @@ def test_repair_reruns_downstream_and_keeps_the_status(conn, model):
     assert repaired == AGENTS[AGENTS.index("architect"):]
     assert len(model.prompts) == len(repaired)  # no synthesis on a repair
     assert status(conn) == "completed"
+
+
+def test_render_report_needs_no_model_call(conn, model):
+    pipeline.run_engagement_pipeline(conn, ENGAGEMENT)
+    model.prompts.clear()
+
+    html = pipeline.render_report(conn, ENGAGEMENT)
+
+    assert model.prompts == []  # rendering is free — no synthesis, no agents
+    assert "ARTIFACT-9" in html  # every phase artifact made it in
+    assert "<!doctype html>" in html.lower()
+
+
+def test_render_report_picks_up_a_current_template_change(conn, model, monkeypatch):
+    pipeline.run_engagement_pipeline(conn, ENGAGEMENT)
+
+    # A CSS/template fix applied after the engagement ran still shows up on
+    # the next render: the HTML is never stored, it is always rebuilt.
+    monkeypatch.setattr(
+        pipeline,
+        "render_consolidated_report",
+        lambda **kw: "FRESH-TEMPLATE-" + kw["executive_summary"],
+    )
+
+    assert pipeline.render_report(conn, ENGAGEMENT).startswith("FRESH-TEMPLATE-")
+
+
+def test_render_report_uses_the_latest_synthesis(conn, model):
+    pipeline.run_engagement_pipeline(conn, ENGAGEMENT)  # synthesis: ARTIFACT-10
+    pipeline.regenerate_report(conn, ENGAGEMENT)  # synthesis: ARTIFACT-11
+
+    html = pipeline.render_report(conn, ENGAGEMENT)
+
+    assert "ARTIFACT-11" in html
+    assert "ARTIFACT-10" not in html
+
+
+def test_render_report_with_no_report_yet_is_a_lookup_error(conn, model):
+    with pytest.raises(LookupError, match="No report"):
+        pipeline.render_report(conn, ENGAGEMENT)
+
+
+def test_render_report_refuses_a_report_with_no_stored_markdown(conn, model):
+    # A row from before this column existed: html_content only, the shape
+    # migrate.ts leaves a pre-existing report in. The caller (the report
+    # route) is expected to fall back to that frozen html_content itself.
+    conn.execute(
+        "INSERT INTO reports (id, engagement_id, version, html_content)"
+        " VALUES ('legacy', ?, 1, '<html>old</html>')",
+        (ENGAGEMENT,),
+    )
+
+    with pytest.raises(LookupError, match="no stored"):
+        pipeline.render_report(conn, ENGAGEMENT)

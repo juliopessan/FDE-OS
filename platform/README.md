@@ -65,7 +65,9 @@ with the sponsor.
    Enterprise Report, styled and print-ready, with every Mermaid diagram
    rendered independently so one malformed diagram degrades to its raw
    source instead of blanking the page. Served at
-   `/api/engagements/:id/report`.
+   `/api/engagements/:id/report` — rendered fresh on every visit rather than
+   served from a stored file, so a later fix to the template reaches a report
+   generated last week the same as one generated a minute ago.
 7. "Export PDF" in the report's header hands the sponsor a PDF. It goes
    through the browser's own print pipeline rather than a headless renderer
    on the server — no extra dependency to install. The print stylesheet
@@ -93,7 +95,8 @@ Delivery engine (../engine, Python)  ────────┘
         │  fde_engine/llm_client.py — Gemini first, Claude Haiku fallback
         ▼
 Report renderer (fde_engine/render.py)
-        │  Markdown → styled HTML, one self-contained document
+        │  synthesis markdown + phase artifacts → styled HTML,
+        │  rebuilt on every /report request, no model call
         ▼
 Consolidated Enterprise Report
 ```
@@ -169,6 +172,20 @@ The agent budget is now 24k, and `generate_text()` returns a `truncated` flag
 the pipeline warns instead of persisting a half-written artifact silently. A
 budget too tight to fit any answer is also why an empty Gemini response is
 worth naming explicitly rather than treating as a generic failure.
+
+**The report is never stored as HTML — only as the material to build one.**
+`reports.executive_summary_markdown` holds the Master Orchestrator's output;
+the nine phase artifacts already live in `phase_runs`. `GET
+/api/engagements/:id/report` calls `fde-engine render-report`, which
+assembles fresh HTML from both on every request — templating and regex, no
+model call, effectively free. The alternative was a stored document that
+calcified the day it was generated: every markdown-sanitiser fix or CSS
+change would apply only to reports generated afterward, and a fix that a real
+engagement exposed a defect in would still leave that same engagement's
+report showing the defect forever. A report from before this existed has no
+markdown to render from; the route falls back to that row's
+`html_content`, frozen as it was the day `regenerate-report` last wrote it —
+running `regenerate-report` once upgrades it to the render-on-read form.
 
 **Consumption is priced at the rate that was in effect the day it ran.**
 Every phase run already stored the token counts the provider reported;
@@ -279,10 +296,12 @@ copies appearing — symptoms that look like disk corruption and are not.
 From `../engine`:
 
 - `uv run fde-engine regenerate-report <engagementId>` re-synthesizes the
-  executive summary and re-renders the HTML from the already-stored phase
-  outputs — use it after editing the report template or a stored artifact,
-  and skip re-running the full billed pipeline. `POST
-  /api/engagements/:id/regenerate-report` does the same thing over HTTP.
+  executive summary from the already-stored phase outputs — one model call,
+  not the full billed pipeline. Use it after editing a stored phase artifact,
+  since the synthesis quotes them. `POST
+  /api/engagements/:id/regenerate-report` does the same thing over HTTP. A
+  template or CSS fix needs neither — the report route already rebuilds the
+  HTML on every view.
 - `uv run fde-engine repair <engagementId> <agentKey>` re-runs one agent and
   everything downstream of it, rebuilding the context chain exactly as the
   pipeline would. For when a single artifact is bad — truncated, say — and the

@@ -25,6 +25,8 @@ export interface EngineResult {
   executiveSummary?: string;
   brief?: Record<string, string>;
   repaired?: string[];
+  /** From render-report: the rendered document, built fresh on every call. */
+  html?: string;
   error?: string;
   /** Set when the engine refused because another run holds the engagement. */
   code?: "run_in_progress";
@@ -44,7 +46,7 @@ function resolveCommand(args: string[]): { file: string; argv: string[] } {
 }
 
 export function callEngine(
-  command: "run" | "regenerate-report",
+  command: "run" | "regenerate-report" | "render-report",
   engagementId: string
 ): Promise<EngineResult> {
   return invoke([command, engagementId]);

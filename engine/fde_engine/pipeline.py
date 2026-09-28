@@ -197,16 +197,19 @@ def _run_agents(
     return ran
 
 
-def _synthesize_and_render(
+def _synthesize(
     conn: sqlite3.Connection,
     engagement: dict[str, object],
     phase_reports: list[PhaseReport],
 ) -> str:
-    """Master orchestrator, then the HTML, then a new report version.
+    """Master orchestrator, then a new report version — markdown only.
 
     The version is always the next one. It used to be passed in, and the
     pipeline passed a literal 1, so a second run of the same engagement stored
     a second "version 1" beside the first.
+
+    No HTML is rendered here; `render_report` does that, on demand, from what
+    this stores.
     """
     engagement_id = str(engagement["id"])
     version = store.next_report_version(conn, engagement_id)
@@ -227,19 +230,51 @@ def _synthesize_and_render(
             SYNTHESIS_MAX_TOKENS,
         )
 
-    html = render_consolidated_report(
+    store.insert_report(
+        conn,
+        engagement_id=engagement_id,
+        version=version,
+        executive_summary_markdown=synthesis.text,
+    )
+    log.info("engagement=%s version=%d synthesis stored", engagement_id, version)
+    return synthesis.text
+
+
+def render_report(conn: sqlite3.Connection, engagement_id: str) -> str:
+    """Render the latest report's HTML fresh, from stored artifacts. No model call.
+
+    This is what makes a template or markdown-sanitiser fix apply to every
+    report ever generated, not just the next one: the HTML was never the
+    source of truth, the synthesis markdown and the phase artifacts are, and
+    both are already paid for.
+
+    Raises LookupError if there is no report yet, or if the latest one
+    predates this column (see the `executive_summary_markdown` comment in
+    schema.ts) — callers fall back to that report's frozen `html_content` in
+    that case.
+    """
+    engagement = store.get_engagement(conn, engagement_id)
+    report = store.latest_report(conn, engagement_id)
+    if report is None:
+        raise LookupError("No report generated yet.")
+    if report["executive_summary_markdown"] is None:
+        raise LookupError(
+            "This report predates on-the-fly rendering and has no stored "
+            "markdown to render from."
+        )
+
+    latest = _latest_outputs(conn, engagement_id)
+    phase_reports = [
+        _stored(agent, latest[agent.key])
+        for agent in agent_roster()
+        if agent.key in latest
+    ]
+
+    return render_consolidated_report(
         engagement=engagement,
-        executive_summary=synthesis.text,
+        executive_summary=report["executive_summary_markdown"],
         phase_reports=phase_reports,
     )
-    log.info(
-        "engagement=%s version=%d rendered %d chars", engagement_id, version, len(html)
-    )
-
-    store.insert_report(
-        conn, engagement_id=engagement_id, version=version, html=html
-    )
-    return synthesis.text
 
 
 def run_engagement_pipeline(
@@ -274,7 +309,7 @@ def run_engagement_pipeline(
         prior = [_stored(a, latest[a.key]) for a in roster[:start]]
         brief = _engagement_brief(engagement)
         _run_agents(conn, engagement_id, brief, roster[start:], prior)
-        summary = _synthesize_and_render(conn, engagement, prior)
+        summary = _synthesize(conn, engagement, prior)
 
     return summary
 
@@ -295,7 +330,7 @@ def regenerate_report(conn: sqlite3.Connection, engagement_id: str) -> str:
                 raise LookupError(f"Missing completed output for agent {agent.key}")
             phase_reports.append(_stored(agent, latest[agent.key]))
 
-        return _synthesize_and_render(conn, engagement, phase_reports)
+        return _synthesize(conn, engagement, phase_reports)
 
 
 #: The brief is six short fields; anything longer is the model padding.
