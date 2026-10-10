@@ -201,7 +201,7 @@ npm test        # the engine's test suite: report sanitiser and pipeline
 | Symptom | Cause and fix |
 | --- | --- |
 | `Neither GEMINI_API_KEY nor ANTHROPIC_API_KEY is set` | No key configured yet. Open `/dashboard` and the setup dialog will take one, or fill `.env.local` by hand — it belongs in `platform/`, not the repository root. Editing the file by hand needs a dev server restart; the dialog does not. |
-| Pipeline fails partway with a timeout | Each model call is capped at 90 seconds. Usually provider rate limiting: wait, then press **Resume from …** on the engagement page. It picks up at the agent that failed; the phases already completed are reused, not paid for again. |
+| Pipeline fails partway with a timeout | Gemini calls are capped at 180 seconds, and a Claude call fails after 90 seconds without output. Usually provider slowness or rate limiting: wait, then press **Resume from …** on the engagement page. It picks up at the agent that failed; the phases already completed are reused, not paid for again. |
 | "A pipeline run is already in progress" | Another tab, or an earlier click, is running this engagement. The page follows that run on its own. If the engine was killed mid-run, the hold expires after ten minutes of silence and the next run takes over. |
 | `__webpack_modules__[moduleId] is not a function` | Stale build cache, typically after installing a dependency. `rm -rf .next node_modules/.cache` and restart. |
 | Port 3000 already taken | `npm run dev -- --port 3001`. |

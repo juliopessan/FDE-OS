@@ -252,3 +252,30 @@ def test_render_report_refuses_a_report_with_no_stored_markdown(conn, model):
 
     with pytest.raises(LookupError, match="no stored"):
         pipeline.render_report(conn, ENGAGEMENT)
+
+
+def test_extract_brief_unwraps_a_fenced_json_answer(monkeypatch):
+    monkeypatch.setattr(
+        pipeline,
+        "generate_text",
+        lambda **kw: GenerateResult(
+            text='```json\n{"customerName": "Acme"}\n```', model="fake"
+        ),
+    )
+    assert pipeline.extract_brief("intake")["customerName"] == "Acme"
+
+
+def test_a_truncated_brief_says_so_instead_of_failing_to_parse(monkeypatch):
+    # The shape a reasoning model returns when thinking eats the budget: a 200,
+    # an answer cut off mid-string, and a stop reason that says why.
+    monkeypatch.setattr(
+        pipeline,
+        "generate_text",
+        lambda **kw: GenerateResult(
+            text='{\n  "customerName": "Acme",\n  "objective": "Reduce man',
+            model="gemini-3.7-flash",
+            truncated=True,
+        ),
+    )
+    with pytest.raises(RuntimeError, match="cut off"):
+        pipeline.extract_brief("intake")

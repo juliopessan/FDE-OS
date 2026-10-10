@@ -333,8 +333,11 @@ def regenerate_report(conn: sqlite3.Connection, engagement_id: str) -> str:
         return _synthesize(conn, engagement, phase_reports)
 
 
-#: The brief is six short fields; anything longer is the model padding.
-EXTRACT_BRIEF_MAX_TOKENS = 1_000
+#: The brief itself is six short fields, a few hundred tokens. The ceiling is
+#: far above that because Gemini 3.x bills its reasoning against the same
+#: budget: at 1,000 it reasoned through most of it and the JSON came back cut
+#: off mid-string — a 200 from the provider, so nothing fell back to Haiku.
+EXTRACT_BRIEF_MAX_TOKENS = 8_000
 
 _FENCE = re.compile(r"^```(?:json)?\s*([\s\S]*?)\s*```$")
 
@@ -353,6 +356,15 @@ def extract_brief(raw_intake: str) -> dict[str, str]:
         prompt=raw_intake,
         max_tokens=EXTRACT_BRIEF_MAX_TOKENS,
     )
+
+    # An artifact cut short is still worth storing; half a JSON object is not.
+    # Say so plainly instead of surfacing the parser's complaint about a string
+    # it was never given the end of.
+    if result.truncated:
+        raise RuntimeError(
+            f"The brief extraction was cut off at the {EXTRACT_BRIEF_MAX_TOKENS}-token "
+            f"ceiling ({result.model}). Try again, or fill the fields by hand."
+        )
 
     text = result.text.strip()
     if fenced := _FENCE.match(text):

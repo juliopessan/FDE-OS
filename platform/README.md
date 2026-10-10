@@ -157,8 +157,12 @@ set. Nine sequential agent calls plus a synthesis call is enough volume per
 engagement that a fast/cheap primary model matters; the fallback means a
 missing or rate-limited Gemini key degrades the pipeline instead of breaking
 it. Every phase run records which model actually answered, for the audit
-trail. Each call carries a 90-second timeout — without one, a hung request has
-no way to fail, and a stalled pipeline looks identical to a slow one.
+trail. Every call has a timeout — without one, a hung request has no way to
+fail, and a stalled pipeline looks identical to a slow one. Gemini gets 180
+seconds for the whole answer, which its SDK passes to Google as the
+operation's deadline; Haiku is streamed, so its 90 seconds measure silence,
+not length — a long artifact can take as long as it needs as long as bytes
+keep arriving.
 
 **Reasoning tokens are billed against the output budget.** Gemini 3.x spends
 part of `max_output_tokens` thinking before it writes anything. Measured on a
