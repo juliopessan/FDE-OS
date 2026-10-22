@@ -26,6 +26,7 @@ from .elapsed import (
     format_total_elapsed,
 )
 from .markdown import markdown_to_html
+from .process_ledger import render_ledger_section
 
 _FAVICON = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
@@ -120,6 +121,8 @@ def render_consolidated_report(
         else ""
     )
 
+    ledger_section = render_ledger_section(str(engagement.get("rawIntake") or ""))
+
     customer = engagement.get("customerName") or ""
     objective = engagement.get("objective") or ""
     industry = engagement.get("industry") or "—"
@@ -170,6 +173,8 @@ def render_consolidated_report(
       <div class="eyebrow">Executive Summary</div>
       <div class="prose">{markdown_to_html(executive_summary)}</div>
     </div>
+
+{ledger_section}
 
     <div class="toc">
       <div class="eyebrow">Pipeline Contents</div>

@@ -82,8 +82,8 @@ is Observed for at least 2 weeks of runs.
    deliberately broken process that must return `FIX_FIRST`.
 3. **FDE OS** — assessor consumes readiness + ownership instead of estimating. *Done: MANIFEST `GET /api/processes/[id]/evidence` → intake; rule in `engine/fde_engine/prompts/assessor.md`.*
 4. **MANIFEST → Kanon/git** — skill export with provenance.
-5. **Agent FinOps → MANIFEST** — cost per `PlaybookExecution`.
-6. **FDE OS** — Process Ledger section in the Enterprise Report.
+5. **Agent FinOps → MANIFEST** — cost per `PlaybookExecution`. *Done: MANIFEST `ModelUsage` priced with Agent FinOps' table; JSONL export ingested by `agent-finops/store/ingest_external.py`. Finding: Playwright playbook steps use no tokens, so model cost concentrates in steps that need judgment.*
+6. **FDE OS** — Process Ledger section in the Enterprise Report. *Done: `engine/fde_engine/process_ledger.py` renders the evidence's `json manifest-ledger` block verbatim, no model call.*
 7. **Pilot** — commercial vertical end to end.
 
 Stories 1–2 and 5 are independent and can run in parallel.
