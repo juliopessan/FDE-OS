@@ -91,3 +91,22 @@ def test_cli_ledger_preview_reads_evidence_on_stdin(monkeypatch, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] and len(payload["ledgers"]) == 1 and payload["unreadable"] == 1
     assert 'id="process-ledger"' in payload["html"]
+
+
+def test_agent_run_fields_render_when_present():
+    ledger = json.loads(json.dumps(LEDGER))
+    ledger["after"].update(
+        executionSource="agent-runs",
+        settledExecutions=24,
+        successRatePct=100,
+        escalationRatePct=4,
+        cycleMinutesPerRun={"value": 81.1, "confidence": "Observed", "basis": "start to finish over 24 agent run(s)"},
+    )
+    out = render_ledger_section(intake(json.dumps(ledger)))
+    assert "24 agent run(s) (100% succeeded), 4% escalated to a person" in out
+    assert "81.1 min <em>(Observed)</em>" in out
+
+
+def test_older_ledgers_without_agent_fields_still_render():
+    out = render_ledger_section(intake(json.dumps(LEDGER)))
+    assert "Cycle time per run" in out and "0 execution(s)" in out

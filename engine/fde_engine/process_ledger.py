@@ -65,8 +65,12 @@ def _figure(fig: dict | None, unit: str = "") -> str:
 def _ledger_markdown(ledger: dict) -> str:
     before, after = ledger["before"], ledger["after"]
     success = after.get("successRatePct")
-    settled = f"{_text(after.get('settledExecutions', 0))}" + (
-        f" ({_text(success)}% succeeded)" if success is not None else ""
+    escalation = after.get("escalationRatePct")
+    source = "agent run(s)" if after.get("executionSource") == "agent-runs" else "execution(s)"
+    settled = (
+        f"{_text(after.get('settledExecutions', 0))} {source}"
+        + (f" ({_text(success)}% succeeded)" if success is not None else "")
+        + (f", {_text(escalation)}% escalated to a person" if escalation is not None else "")
     )
     rows = [
         "| | Before | After |",
@@ -79,12 +83,14 @@ def _ledger_markdown(ledger: dict) -> str:
         f"| Human hours per month | {_figure(before.get('humanHoursPerMonth'), ' h')} | {_figure(after.get('humanHoursPerMonth'), ' h')} |",
         f"| Model cost per run | — | {_figure(after.get('modelCostPerRunUsd'), ' USD')} |",
         f"| Model cost per month | — | {_figure(after.get('modelCostPerMonthUsd'), ' USD')} |",
+        f"| Cycle time per run | {_figure(before.get('minutesPerRun'), ' min')} | {_figure(after.get('cycleMinutesPerRun'), ' min')} |",
         f"| Settled executions | — | {settled} |",
     ]
     bases = [
         ("Runs per month", before.get("runsPerMonth")),
         ("Human time after", after.get("humanMinutesPerRun")),
         ("Model cost", after.get("modelCostPerRunUsd")),
+        ("Cycle time after", after.get("cycleMinutesPerRun")),
     ]
     notes = [
         f"- {name}: {_text(fig['basis'])}"

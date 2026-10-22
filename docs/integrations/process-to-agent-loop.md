@@ -84,6 +84,6 @@ is Observed for at least 2 weeks of runs.
 4. **MANIFEST → Kanon/git** — skill export with provenance. *Done: `GET /api/processes/[id]/skills`, `npm run -s skills:export` (git folder; Kanon when it serves). Decision rules are left for the owner to write, never inferred.*
 5. **Agent FinOps → MANIFEST** — cost per `PlaybookExecution`. *Done: MANIFEST `ModelUsage` priced with Agent FinOps' table; JSONL export ingested by `agent-finops/store/ingest_external.py`. Finding: Playwright playbook steps use no tokens, so model cost concentrates in steps that need judgment.*
 6. **FDE OS** — Process Ledger section in the Enterprise Report. *Done: `engine/fde_engine/process_ledger.py` renders the evidence's `json manifest-ledger` block verbatim, no model call.*
-7. **Pilot** — commercial vertical end to end. *Dry run done (synthetic, `npm run -s pilot:dry-run` in MANIFEST; runbook `docs/execution/pilot-commercial.md`). Real pilot open: needs a client, and an agent runtime that reports executions back so the ledger's \"after\" becomes Observed.*
+7. **Pilot** — commercial vertical end to end. *Dry run done (synthetic, `npm run -s pilot:dry-run` in MANIFEST; runbook `docs/execution/pilot-commercial.md`). Agent runs report back through MANIFEST `POST /api/agent-runs`; the ledger's "after" becomes Observed at 10 runs over 14 days. Real pilot open: needs a client. Dry-run finding: human hours fall ~4×, cycle time barely moves while the approval waits in a queue — the approval SLA is part of the redesign.*
 
 Stories 1–2 and 5 are independent and can run in parallel.
