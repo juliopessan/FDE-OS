@@ -83,6 +83,8 @@ def _ledger_markdown(ledger: dict) -> str:
         f"| Human hours per month | {_figure(before.get('humanHoursPerMonth'), ' h')} | {_figure(after.get('humanHoursPerMonth'), ' h')} |",
         f"| Model cost per run | — | {_figure(after.get('modelCostPerRunUsd'), ' USD')} |",
         f"| Model cost per month | — | {_figure(after.get('modelCostPerMonthUsd'), ' USD')} |",
+        f"| Approval wait | — | {_figure(after.get('approvalWaitMinutes'), ' min')} |",
+        f"| Runs past an unapproved step | — | {_text(after['approvalViolationRuns']) if after.get('approvalViolationRuns') is not None else 'n/a'} |",
         f"| Cycle time per run | {_figure(before.get('minutesPerRun'), ' min')} | {_figure(after.get('cycleMinutesPerRun'), ' min')} |",
         f"| Settled executions | — | {settled} |",
     ]
@@ -91,6 +93,7 @@ def _ledger_markdown(ledger: dict) -> str:
         ("Human time after", after.get("humanMinutesPerRun")),
         ("Model cost", after.get("modelCostPerRunUsd")),
         ("Cycle time after", after.get("cycleMinutesPerRun")),
+        ("Approval wait", after.get("approvalWaitMinutes")),
     ]
     notes = [
         f"- {name}: {_text(fig['basis'])}"

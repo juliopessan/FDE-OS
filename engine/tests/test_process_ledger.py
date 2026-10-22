@@ -110,3 +110,15 @@ def test_agent_run_fields_render_when_present():
 def test_older_ledgers_without_agent_fields_still_render():
     out = render_ledger_section(intake(json.dumps(LEDGER)))
     assert "Cycle time per run" in out and "0 execution(s)" in out
+
+
+def test_approval_governance_rows_render():
+    ledger = json.loads(json.dumps(LEDGER))
+    ledger["after"].update(
+        approvalWaitMinutes={"value": 73.6, "confidence": "Observed", "basis": "request to decision, recorded by MANIFEST"},
+        approvalViolationRuns=0,
+    )
+    out = render_ledger_section(intake(json.dumps(ledger)))
+    assert "73.6 min <em>(Observed)</em>" in out
+    assert "Runs past an unapproved step | — | 0" not in out  # rendered as a table, not raw markdown
+    assert "Runs past an unapproved step" in out
