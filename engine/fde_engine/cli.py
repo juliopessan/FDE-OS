@@ -26,6 +26,7 @@ from .pipeline import (
     repair_phase,
     run_engagement_pipeline,
 )
+from .process_ledger import extract_ledgers, render_ledger_section
 from .roster import agent_roster
 
 
@@ -98,6 +99,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Read a discovery document on stdin, print the six intake fields.",
     )
 
+    sub.add_parser(
+        "ledger-preview",
+        help="Read MANIFEST process evidence on stdin, print the Process Ledger "
+        "section exactly as the report will render it. No model call.",
+    )
+
     sub.add_parser("roster", help="List the agents, in pipeline order.")
 
     args = parser.parse_args(argv)
@@ -133,6 +140,15 @@ def main(argv: list[str] | None = None) -> int:
             # On stdin rather than an argument: a discovery document runs to
             # tens of kilobytes, past what an argument list will carry.
             payload = {"ok": True, "brief": extract_brief(sys.stdin.read())}
+        elif args.command == "ledger-preview":
+            evidence = sys.stdin.read()
+            ledgers, unreadable = extract_ledgers(evidence)
+            payload = {
+                "ok": True,
+                "ledgers": ledgers,
+                "unreadable": unreadable,
+                "html": render_ledger_section(evidence),
+            }
         elif args.command == "repair":
             conn = store.connect(db_path)
             with conn:

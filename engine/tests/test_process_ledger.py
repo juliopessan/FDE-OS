@@ -79,3 +79,15 @@ def test_report_without_evidence_is_unchanged_in_shape():
     engagement = {"customerName": "Acme", "objective": "x", "rawIntake": "notes"}
     page = render_consolidated_report(engagement=engagement, executive_summary="Summary.", phase_reports=[])
     assert 'id="process-ledger"' not in page
+
+
+def test_cli_ledger_preview_reads_evidence_on_stdin(monkeypatch, capsys):
+    import io
+
+    from fde_engine import cli
+
+    monkeypatch.setattr("sys.stdin", io.StringIO(intake(json.dumps(LEDGER), "{bad")))
+    assert cli.main(["ledger-preview"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] and len(payload["ledgers"]) == 1 and payload["unreadable"] == 1
+    assert 'id="process-ledger"' in payload["html"]
