@@ -1,0 +1,89 @@
+# Integration — The Process-to-Agent Loop
+
+> **Spec, not implementation.** Describes how FDE OS, MANIFEST, Kanon and
+> Agent FinOps close one loop: discover a process, codify it as skills, run an
+> agent on it under human approval, and prove the result step by step. Status
+> of every piece is stated; nothing here is a measured result yet.
+
+## The thesis in one paragraph
+
+An FDE sits with the owner of one vertical (start: commercial, lead → closed
+deal → handoff), maps every touchpoint end to end, decides which steps an agent
+can run and which a person must still approve, codifies the process as skills
+any model can read, and puts an agent on top. The sales argument is a single
+before/after table: *N steps, all human* becomes *M steps, X by the agent, Y
+approved or done by a person*, with cycle time and cost on both sides. The
+rule that keeps it honest: **an agent only replicates a process that already
+works.** A broken process is diagnosed, not automated.
+
+## What already exists
+
+| Loop stage | Component | State today |
+|---|---|---|
+| 1. Discover | MANIFEST — behavioural capture → `Process` / `ProcessStep`, variants, durations | Working, Postgres-validated |
+| 1. Frame | FDE OS Phase 1 — qualifier, assessor, ROI (`templates/roi-calculation.md`), discovery source mapping (`continuous-process-discovery.md`) | Working (platform + agents) |
+| 2. Codify | Kanon — canonical, versioned markdown with provenance, served via MCP/git | Spike only; version evidence is the open risk |
+| 3. Execute | MANIFEST — `Playbook`, `ApprovalRule` (alçada), durable `ExecutionJob` queue, audit trail | Working |
+| 4. Measure cost | Agent FinOps — token cost per agent/run in SQLite | Working, not connected |
+| 4. Measure value | FDE OS `11-value-realization.md` equations | Documented, not instrumented |
+
+## The gaps this spec closes
+
+1. **Step ownership.** Nothing records, per step, who executes it after the
+   redesign. Add `ProcessStep.owner ∈ {agent, human_approval, human}` plus a
+   short `ownerRationale`. This is the column the before/after table is made of.
+2. **Readiness gate.** No component refuses to automate a bad process. Add a
+   `ProcessReadiness` check computed from data MANIFEST already has:
+   - dominant-path share (variants off the main path)
+   - rework / loop-back rate
+   - duration variance across instances
+   - steps with no identifiable system or owner
+
+   Verdict `READY | FIX_FIRST | NOT_OBSERVED`. `FIX_FIRST` lists the steps to
+   fix before any skill is generated. Thresholds are set before the first pilot
+   and recorded, never tuned after.
+3. **Skill export.** A `READY` process exports one markdown skill per
+   agent-owned step group (inputs, systems, decision rules, escalation to the
+   approval step), with provenance back to the discovered instances. Target
+   store: Kanon when it serves; plain git folder until then.
+4. **Process Ledger.** One report per process, both sides from data:
+
+   | | Before | After |
+   |---|---|---|
+   | Steps | count of `ProcessStep` | count after redesign |
+   | Done by agent | 0 | `owner = agent` |
+   | Human approvals | — | `owner = human_approval` |
+   | Human steps | all | `owner = human` |
+   | Cycle time | MANIFEST observed | MANIFEST observed after go-live |
+   | Run cost | loaded hourly cost × time | Agent FinOps tokens + human time |
+
+   Every cell carries a confidence label from `11-value-realization.md`
+   (Observed / Calculated / Estimated / Assumption). "After" stays *Estimated*
+   until the redesigned process has run in production — consistent with the
+   rule that no agent reports a measurement of a system not yet built.
+
+## Pilot: commercial vertical
+
+Use `digital-twins-sales` / Commercial Twin (HubSpot) as the source system.
+Done means: one sales process discovered, gated, codified, running with a
+human approving the proposal step, and a Process Ledger whose "after" column
+is Observed for at least 2 weeks of runs.
+
+## Out of scope
+
+- Multi-tenant packaging and pricing pages (see `docs/pricing-model.md`).
+- White-label token resale — commercial decision, not an engineering one.
+- Any claim of market numbers from outside sources until verified.
+
+## Stories (order of dependency)
+
+1. **MANIFEST** — `ProcessStep.owner` + rationale, editable in the process view. *Done.*
+2. *Done:* **MANIFEST** — `ProcessReadiness` computation and gate, with a test on a
+   deliberately broken process that must return `FIX_FIRST`.
+3. **FDE OS** — assessor consumes readiness + ownership instead of estimating. *Done: MANIFEST `GET /api/processes/[id]/evidence` → intake; rule in `engine/fde_engine/prompts/assessor.md`.*
+4. **MANIFEST → Kanon/git** — skill export with provenance.
+5. **Agent FinOps → MANIFEST** — cost per `PlaybookExecution`.
+6. **FDE OS** — Process Ledger section in the Enterprise Report.
+7. **Pilot** — commercial vertical end to end.
+
+Stories 1–2 and 5 are independent and can run in parallel.

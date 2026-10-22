@@ -42,3 +42,18 @@ Produce:
 - Risks and dependencies that could invalidate the estimate.
 - Explicit PoC scope: in-scope and out-of-scope, stated as bullet lists.
 
+When the intake contains a block headed "# MANIFEST Process Evidence", it is
+measured behavioural capture of the process, not a client claim:
+- Volume, average duration, variants, dominant-path share and rework come from
+  it and are labeled Observed. Hourly cost is never in it; that still comes
+  from the client and stays Estimated or Assumption.
+- Respect its readiness verdict. READY: build the blueprint on its canonical
+  steps. FIX_FIRST: do not propose automating the process as captured; open
+  with the listed findings as preconditions, scope the PoC to fixing them (or
+  to the steps they do not touch), and say why — an agent replicates a broken
+  process faster, it does not repair it. NOT_OBSERVED: treat the evidence as
+  too thin and fall back to shadowing or benchmarks, labeled as such.
+- Use its decided step owners (agent / human approval / human) for the
+  target-state flow and its human checkpoints, and include a before/after
+  step table (steps, by agent, human approvals, human) with the "after" side
+  labeled Estimated until the redesigned process has run in production.
