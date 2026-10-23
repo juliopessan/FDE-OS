@@ -87,3 +87,24 @@ is Observed for at least 2 weeks of runs.
 7. **Pilot** — commercial vertical end to end. *Dry run done (synthetic, `npm run -s pilot:dry-run` in MANIFEST; runbook `docs/execution/pilot-commercial.md`). Agent runs report back through MANIFEST `POST /api/agent-runs`; the ledger's "after" becomes Observed at 10 runs over 14 days. Real pilot open: needs a client. Dry-run finding: human hours fall ~4×, cycle time barely moves while the approval waits in a queue — the approval SLA is part of the redesign.*
 
 Stories 1–2 and 5 are independent and can run in parallel.
+
+## After the first loop: measure what happens, ask why (2026-10-22)
+
+Prompted by a competitor read (an "AI interview + company brain" offering):
+capture measures *what* people do; it cannot see *why*. The skills exported
+in story 4 left "Decision rules" blank for that reason.
+
+8. **MANIFEST** — process-owner interview. *Done:* a model interview grounded
+   in the measured process (steps, timings, variants, rework, readiness)
+   asks for the criterion behind each agent-owned step and proposes decision
+   rules, each with the quote that supports it. Proposals are assertions;
+   only rules a person approves (optionally rewritten) enter exported skills.
+   Rules key on the step signature, so they survive rediscovery like owners.
+9. **MANIFEST** — process coverage. *Done:* share of steps with a decided owner
+   and of agent steps with an approved rule, in the Overview ledger and per
+   process, with a flag on uncovered agent steps. It answers the question a
+   sponsor actually asks before go-live: how much of this process can an agent
+   run without a human reviewing every output.
+
+Positioning that follows: *others ask, MANIFEST measures — and then asks why.*
+
