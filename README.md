@@ -1,18 +1,48 @@
 # FDE OS
 
-**Agentic Delivery Operating System for Forward Deployed Engineers**
+**Agentic Delivery Operating System for Forward Deployed Engineering**
 
-[![FDE OS — one engagement enters, an Enterprise Report leaves](platform/docs/screenshot-landing-page.png)](https://youtu.be/ZCILaPLkYBU)
+[![Watch the demo](https://img.shields.io/badge/demo-watch%20video-red)](https://youtu.be/ZCILaPLkYBU)
 
-**▶ [Watch the 4-minute demo](https://youtu.be/ZCILaPLkYBU)** — an engagement brief goes in, nine agents run, a consolidated Enterprise Report comes out.
+FDE OS turns an engagement brief into a structured first draft of qualification, discovery, capacity, architecture, security and delivery artifacts. It combines a repeatable four-phase methodology with **nine specialist agents** and a working local web platform.
 
-**Assessment, discovery and blueprint in three minutes, for under a dollar.** FDE OS drafts the front of an engagement — qualification, capacity, assessment, context, architecture, security, QA, scale and compound intelligence — end to end in model calls, measured across six engagements. It accelerates the FDE team running the engagement; it does not replace them. The dollar buys the first draft of work that otherwise takes days, so the engineers spend theirs on judgment, the client conversation, and the decisions a report can only propose.
+**Why it matters:** it standardizes repetitive engagement work so Forward Deployed Engineers can spend more time on client context, technical judgment and decisions that require human ownership.
 
-FDE OS is a repeatable 4-phase delivery method (Assessment → Context → Engineering → Scale) for mapping, architecting and shipping enterprise agentic automation in short, high-impact cycles, designed so **one** FDE can run it end to end — and equally usable by an FDE team at the client, since the phases are the same whoever staffs them — and **executed by a team of 9 specialist AI agents**, not merely documented. This repository holds both the method plus its execution agents for Claude Code, and a **working web platform** ([`platform/`](platform)) that runs those same 9 agents against an engagement brief and returns a consolidated Enterprise Report — see [`platform/README.md`](platform/README.md) for details.
+## At a glance
 
-The framework is **agnostic to company size and sector**: the phases keep their shape and vary only in depth and formality according to the client profile — see [`docs/client-profile-adaptation.md`](docs/client-profile-adaptation.md).
+| Dimension | Current implementation |
+| --- | --- |
+| Delivery method | Assessment → Context → Engineering → Scale |
+| Agent team | Nine specialist agents, including an orchestrator |
+| Claude Code integration | Agents, skills, task specifications and operating harness |
+| Web platform | Next.js application with engagement intake and consolidated report |
+| Model execution | Gemini Flash with Claude Haiku fallback, as documented in the platform |
+| State | Local SQLite for the current solo-FDE implementation |
+| Evidence | Demo video and measurements across six engagements, documented in this repository |
 
-Everything in this repository — documentation, agent prompts, templates and the platform — is in English.
+## Architecture and operating model
+
+`Engagement brief → qualification → discovery → context → architecture → guardrails → QA → scale plan`
+
+The agents draft artifacts and apply repeatable checks. **They do not replace the FDE, client conversations, architecture accountability or approval decisions.**
+
+## Maturity and boundaries
+
+- The methodology, agent team and local platform are implemented to the extent documented in this repository.
+- The broader Delivery OS architecture is a target architecture and is only partly implemented.
+- The current platform is a solo-FDE/local implementation; multi-tenancy and RBAC are not yet implemented.
+- Outcome figures in the product-goals section are targets unless explicitly identified as measured results.
+- Cost and time claims should be interpreted in the context and sample described in the linked documentation.
+
+## Explore
+
+- [Four-minute demo](https://youtu.be/ZCILaPLkYBU)
+- [Platform implementation](platform/)
+- [Methodology playbook](PLAYBOOK.md)
+- [Agent roster](specs/agent-roster.md)
+- [System architecture status](docs/system-architecture/README.md)
+
+---
 
 ## Core principle
 
