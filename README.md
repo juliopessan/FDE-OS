@@ -2,7 +2,7 @@
 
 **Agentic Delivery Operating System for Forward Deployed Engineering**
 
-[![Watch the demo](https://img.shields.io/badge/demo-watch%20video-red)]([https://www.youtube.com/watch?v=ZshHBkFd3RI])
+[![Watch the demo](https://img.shields.io/badge/demo-watch%20video-red)](https://www.youtube.com/watch?v=ZshHBkFd3RI)
 
 FDE OS turns an engagement brief into a structured first draft of qualification, discovery, capacity, architecture, security and delivery artifacts. It combines a repeatable four-phase methodology with **nine specialist agents** and a working local web platform.
 
