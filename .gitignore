@@ -7,3 +7,6 @@ node_modules/
 # aqui — cada cliente vive em harness/engagements/<cliente>/, que fica
 # fora do controle de versão deste repositório de metodologia.
 harness/engagements/
+
+# Estado de sessao da ferramenta de agente (runtime local, nao versionar)
+.claude-flow/
