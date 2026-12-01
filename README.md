@@ -222,9 +222,22 @@ Open **http://localhost:3000**.
 ### Verifying your setup
 
 ```bash
+npm run lint    # ESLint (next/core-web-vitals + next/typescript)
 npm run build   # type-check and production build
 npm test        # the engine's test suite: report sanitiser and pipeline
 ```
+
+### Continuous integration
+
+Every pull request to `main` runs `.github/workflows/ci.yml` on a clean Ubuntu runner, as three independent jobs:
+
+| Job | Command | Fails when |
+| --- | --- | --- |
+| Engine tests | `uv sync --locked` then `uv run --locked pytest` in `engine/` (installs from `uv.lock`) | a pytest test fails, or `uv.lock` is out of date |
+| Platform lint | `npm ci` then `npm run lint` in `platform/` (installs from `package-lock.json`) | ESLint reports an error |
+| Platform build | `npm ci` then `npm run build` in `platform/` | a compile or type error |
+
+None of the jobs uses repository secrets or a provider key: the engine tests replace the model with a fake, and the build never calls a provider. To reproduce a job locally, run the same commands from the table. Branch protection and deploy are not part of this workflow.
 
 ### Common problems
 
