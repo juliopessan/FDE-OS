@@ -1,0 +1,66 @@
+name: CI
+
+# Verifica o motor Python e a plataforma Next.js em ambiente limpo.
+# Nenhuma etapa usa segredos nem chaves de provedores de IA: os testes do motor
+# trocam o modelo por um fake e o build não chama provedor algum.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine-tests:
+    name: Engine tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - name: Install engine dependencies (uv.lock)
+        run: uv sync --locked --directory engine
+      - name: Run pytest
+        run: uv run --locked --directory engine pytest
+
+  platform-lint:
+    name: Platform lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: platform/package-lock.json
+      - name: Install dependencies (package-lock.json)
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+
+  platform-build:
+    name: Platform build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: platform/package-lock.json
+      - name: Install dependencies (package-lock.json)
+        run: npm ci
+      - name: Build
+        run: npm run build
