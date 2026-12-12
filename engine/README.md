@@ -92,7 +92,7 @@ uv run fde-engine --db /tmp/copy.db regenerate-report <id>
 | `fde_engine/prompts/*.md` | What each agent is told. Text, not code — editable and diffable without escaping. |
 | `fde_engine/prompts/roster.json` | Names, phases and the verbs the UI cycles while a phase runs. |
 | `fde_engine/roster.py` | Composes each agent's body with the shared house style and closing section. |
-| `fde_engine/llm_client.py` | Gemini 3.7 Flash, falling back to Claude Haiku 4.5. |
+| `fde_engine/llm_client.py` | Gemini 3.7 Flash, falling back to DeepSeek V4.1 Flash (OpenRouter), then Claude Haiku 4.5. |
 | `fde_engine/pipeline.py` | The nine agents in order, then the master synthesis. |
 | `fde_engine/markdown.py` | The sanitisers: LaTeX, crammed tables, Mermaid line breaks. |
 | `fde_engine/render.py` | The consolidated report. |

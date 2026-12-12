@@ -28,10 +28,16 @@ export const PROVIDER_LABEL: Record<Provider, string> = {
 
 const ENV_PATH = path.join(process.cwd(), ".env.local");
 
-export function configuredProviders(): Record<Provider, boolean> {
+/**
+ * OpenRouter is reported but not offered in the setup dialog: it is a
+ * fallback, set by hand in .env.local, and a key there alone is still a
+ * working setup — so the dialog must not ask for another one.
+ */
+export function configuredProviders(): Record<Provider, boolean> & { openrouter: boolean } {
   return {
     gemini: Boolean(process.env.GEMINI_API_KEY?.trim()),
     anthropic: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+    openrouter: Boolean(process.env.OPENROUTER_API_KEY?.trim()),
   };
 }
 

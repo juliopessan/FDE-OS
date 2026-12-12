@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertIcon, CheckIcon, SpinnerIcon } from "@/components/Icon";
 
 type Provider = "gemini" | "anthropic";
-type Status = Record<Provider, boolean>;
+type Status = Record<Provider, boolean> & { openrouter?: boolean };
 
 const PROVIDERS: {
   id: Provider;
@@ -60,7 +60,7 @@ export function ApiKeyDialog() {
       .catch(() => setStatus({ gemini: false, anthropic: false }));
   }, []);
 
-  const configured = status ? status.gemini || status.anthropic : true;
+  const configured = status ? status.gemini || status.anthropic || Boolean(status.openrouter) : true;
   if (configured || dismissed || !status) return null;
 
   async function save(e: React.FormEvent) {
@@ -82,7 +82,7 @@ export function ApiKeyDialog() {
       }
 
       setKey("");
-      setStatus({ gemini: data.gemini, anthropic: data.anthropic });
+      setStatus({ gemini: data.gemini, anthropic: data.anthropic, openrouter: data.openrouter });
     } catch {
       setError("Could not reach the server.");
     } finally {

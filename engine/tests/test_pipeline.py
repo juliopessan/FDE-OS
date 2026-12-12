@@ -57,7 +57,9 @@ class FakeModel:
         self.prompts: list[str] = []
         self.fail_on: int | None = None
 
-    def __call__(self, *, system: str, prompt: str, max_tokens: int) -> GenerateResult:
+    def __call__(
+        self, *, system: str, prompt: str, max_tokens: int, artifact: bool = False
+    ) -> GenerateResult:
         self.prompts.append(prompt)
         n = len(self.prompts)
         if n == self.fail_on:

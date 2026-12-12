@@ -1,25 +1,38 @@
 """Every model call the pipeline makes goes through here.
 
-Ported from platform/src/lib/agents/llm-client.ts. Gemini 3.7 Flash first —
-fast and cheap, and the roster runs ten sequential calls per engagement —
-falling back to Claude Haiku 4.5 when Gemini errors or no key is configured.
-Callers never need to know which model answered; the returned `model` records
-it for the audit trail, persisted per phase run.
+Three providers, tried in order, each only when its key is configured:
+
+1. Gemini 3.7 Flash — the primary. Fast, cheap, and the model every report
+   so far was calibrated against.
+2. DeepSeek V4.1 Flash through OpenRouter — the first fallback. A fraction of
+   Haiku's price, and routed only to endpoints that neither store nor train on
+   the prompt (see _with_openrouter).
+3. Claude Haiku 4.5 — the last resort.
+
+A provider that errors hands the call to the next one. Callers never need to
+know which model answered; the returned `model` records it for the audit
+trail, persisted per phase run.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
 
 GEMINI_MODEL = "gemini-3.7-flash"
+#: Pinned rather than an `~…-latest` alias, so a report can be traced to the
+#: model that wrote it and does not change character between runs.
+OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash"
 HAIKU_MODEL = "claude-haiku-4-5-20251001"
 
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
 #: Without a timeout a hung request has no way to fail, and a stalled pipeline
-#: looks identical to a slow one. The two providers need different numbers
+#: looks identical to a slow one. The providers need different numbers
 #: because the timeout means different things to each.
 #:
 #: Haiku is streamed, so this is how long the stream may go silent — 90
@@ -30,10 +43,34 @@ CALL_TIMEOUT_SECONDS = 90.0
 #: operation, and the server enforces it with a 504 DEADLINE_EXCEEDED. Agents
 #: usually finish in 15–40 seconds; at 90 a slow afternoon at the provider
 #: pushed long artifacts over the line and into the fallback. 180 leaves room
-#: for that while keeping one agent's worst case — this, then a Haiku stream
-#: and its one retry — well inside the ten minutes after which a run's claim
-#: on its engagement is presumed dead (db.CLAIM_STALE_AFTER).
+#: for that while keeping one agent's worst case well inside the ten minutes
+#: after which a run's claim on its engagement is presumed dead
+#: (db.CLAIM_STALE_AFTER). OpenRouter gets the same whole-answer budget.
 GEMINI_TIMEOUT_SECONDS = 180.0
+OPENROUTER_TIMEOUT_SECONDS = 180.0
+
+#: The fallbacks write far longer than Gemini given the same prompt. Gemini
+#: averages ~2,800 words per artifact (~4,600 tokens, max 7.7k across 87
+#: runs). With Gemini out, Haiku wrote 10–24k tokens per agent: a run took 21
+#: minutes instead of 3–5, cost twice as much, and one artifact hit the 24k
+#: ceiling and was cut off mid-section. So when a fallback writes an artifact,
+#: it is told the size the reports were calibrated at.
+FALLBACK_LENGTH_BUDGET = """
+
+LENGTH BUDGET — this matters as much as the content:
+- Keep this artifact to about 2,500–3,500 words, and never beyond 4,500.
+- Spend the words on findings, figures and decisions. Do not restate the brief
+  or earlier phases at length; cite them in a phrase.
+- One table per idea. Do not repeat a table's content in prose next to it.
+- If you are running long, cut repetition and narration first, never a
+  constraint, a figure or a decision.
+"""
+
+#: The same budget, restated at the end of the request.
+FALLBACK_LENGTH_REMINDER = (
+    "\n\nReminder: about 2,500–3,500 words, never beyond 4,500. "
+    "Cut repetition before facts."
+)
 
 
 @dataclass(frozen=True)
@@ -48,30 +85,64 @@ class GenerateResult:
 
 
 class NoModelKeyError(RuntimeError):
-    """Neither provider is configured."""
+    """No provider is configured."""
 
 
-def generate_text(*, system: str, prompt: str, max_tokens: int) -> GenerateResult:
-    """Primary/fallback routing for the agent pipeline."""
-    gemini_key = os.environ.get("GEMINI_API_KEY")
-    if gemini_key:
-        try:
-            return _with_gemini(
-                gemini_key, system=system, prompt=prompt, max_tokens=max_tokens
-            )
-        except Exception as err:  # noqa: BLE001 — any Gemini failure falls back
-            log.warning("Gemini call failed, falling back to Haiku: %s", err)
+@dataclass(frozen=True)
+class _Provider:
+    name: str
+    env_key: str
+    call: Callable[..., GenerateResult]
+    #: Writes long unless told otherwise; gets FALLBACK_LENGTH_BUDGET on
+    #: artifact-length calls.
+    verbose: bool
 
-    anthropic_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not anthropic_key:
+
+def _providers() -> tuple[_Provider, ...]:
+    return (
+        _Provider("Gemini", "GEMINI_API_KEY", _with_gemini, verbose=False),
+        _Provider("DeepSeek (OpenRouter)", "OPENROUTER_API_KEY", _with_openrouter, verbose=True),
+        _Provider("Haiku", "ANTHROPIC_API_KEY", _with_haiku, verbose=True),
+    )
+
+
+def generate_text(
+    *, system: str, prompt: str, max_tokens: int, artifact: bool = False
+) -> GenerateResult:
+    """Route one call down the provider chain.
+
+    `artifact` marks a full phase artifact — the calls where a verbose
+    fallback needs the length budget. Short structured calls (the brief
+    extraction, the synthesis) leave it off.
+    """
+    configured = [p for p in _providers() if os.environ.get(p.env_key, "").strip()]
+    if not configured:
         raise NoModelKeyError(
-            "Neither GEMINI_API_KEY nor ANTHROPIC_API_KEY is set. "
-            "Add at least one to platform/.env.local."
+            "No model key is set. Add GEMINI_API_KEY, OPENROUTER_API_KEY or "
+            "ANTHROPIC_API_KEY to platform/.env.local."
         )
 
-    return _with_haiku(
-        anthropic_key, system=system, prompt=prompt, max_tokens=max_tokens
-    )
+    last_error: Exception | None = None
+    for i, provider in enumerate(configured):
+        budgeted = artifact and provider.verbose
+        try:
+            return provider.call(
+                os.environ[provider.env_key].strip(),
+                # In the system prompt alone, Haiku cut its length in half but
+                # still ran past the cap (~6k words where Gemini writes ~2.8k).
+                # Restated as the last thing it reads, it holds.
+                system=system + FALLBACK_LENGTH_BUDGET if budgeted else system,
+                prompt=prompt + FALLBACK_LENGTH_REMINDER if budgeted else prompt,
+                max_tokens=max_tokens,
+            )
+        except Exception as err:  # noqa: BLE001 — any provider failure falls through
+            last_error = err
+            nxt = configured[i + 1].name if i + 1 < len(configured) else None
+            if nxt:
+                log.warning("%s call failed, falling back to %s: %s", provider.name, nxt, err)
+
+    assert last_error is not None
+    raise last_error
 
 
 def _with_gemini(
@@ -113,6 +184,57 @@ def _with_gemini(
         prompt_tokens=getattr(usage, "prompt_token_count", None),
         completion_tokens=getattr(usage, "candidates_token_count", None),
         truncated=str(finish).endswith("MAX_TOKENS"),
+    )
+
+
+def _with_openrouter(
+    api_key: str, *, system: str, prompt: str, max_tokens: int
+) -> GenerateResult:
+    import httpx
+
+    response = httpx.post(
+        OPENROUTER_URL,
+        headers={"Authorization": f"Bearer {api_key}", "X-Title": "FDE OS"},
+        json={
+            "model": OPENROUTER_MODEL,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+            "max_tokens": max_tokens,
+            # Client discovery material. OpenRouter picks among the providers
+            # hosting the model; this restricts it to endpoints that neither
+            # collect the data nor keep it (zero data retention). When no
+            # endpoint qualifies the call fails, and the chain moves on to
+            # Haiku — failing closed, never routing somewhere that keeps it.
+            "provider": {"data_collection": "deny", "zdr": True},
+        },
+        timeout=OPENROUTER_TIMEOUT_SECONDS,
+    )
+    body = response.json() if response.content else {}
+
+    # OpenRouter reports some failures in the body rather than the status.
+    if response.status_code >= 400 or "error" in body:
+        err = body.get("error", {})
+        raise RuntimeError(
+            f"OpenRouter {response.status_code}: "
+            f"{err.get('message', response.text[:200]) if isinstance(err, dict) else err}"
+        )
+
+    choice = (body.get("choices") or [{}])[0]
+    if choice.get("finish_reason") == "error":
+        raise RuntimeError("OpenRouter: the provider ended the generation with an error.")
+    text = (choice.get("message") or {}).get("content") or ""
+    if not text.strip():
+        raise RuntimeError("OpenRouter returned an empty response.")
+
+    usage = body.get("usage") or {}
+    return GenerateResult(
+        text=text,
+        model=body.get("model") or OPENROUTER_MODEL,
+        prompt_tokens=usage.get("prompt_tokens"),
+        completion_tokens=usage.get("completion_tokens"),
+        truncated=choice.get("finish_reason") == "length",
     )
 
 

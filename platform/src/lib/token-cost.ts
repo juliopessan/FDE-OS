@@ -44,6 +44,15 @@ export const MODEL_PRICING: ModelPricing[] = [
     then: { inputPerMTok: 1.5, outputPerMTok: 7.5 },
   },
   {
+    // First fallback, through OpenRouter. Verified 2026-12-12 against
+    // OpenRouter's public model list; the other two rates above and below
+    // were last verified on RATES_VERIFIED_ON.
+    prefix: "deepseek/deepseek-v4.1-flash",
+    label: "DeepSeek V4.1 Flash (OpenRouter)",
+    inputPerMTok: 0.05,
+    outputPerMTok: 0.48,
+  },
+  {
     prefix: "claude-haiku-4-5",
     label: "Claude Haiku 4.5",
     inputPerMTok: 1.0,

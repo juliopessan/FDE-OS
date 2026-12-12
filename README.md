@@ -16,7 +16,7 @@ FDE OS turns an engagement brief into a structured first draft of qualification,
 | Agent team | Nine specialist agents, including an orchestrator |
 | Claude Code integration | Agents, skills, task specifications and operating harness |
 | Web platform | Next.js application with engagement intake and consolidated report |
-| Model execution | Gemini Flash with Claude Haiku fallback, as documented in the platform |
+| Model execution | Gemini Flash, with DeepSeek Flash (OpenRouter) and Claude Haiku as fallbacks, as documented in the platform |
 | State | Local SQLite for the current solo-FDE implementation |
 | Evidence | Demo video and measurements across six engagements, documented in this repository |
 
@@ -72,7 +72,7 @@ running them.
 | **1. Methodology (reference)** | The "what" and the "why" — playbook, templates, checklists, supporting docs | In use | [`PLAYBOOK.md`](PLAYBOOK.md), [`templates/`](templates), [`checklists/`](checklists), [`docs/`](docs) |
 | **2. Agent team (execution in Claude Code)** | The "who" and the "how" — 9 AI agents, reusable skills, task specs and the operating harness that runs them in Claude Code | In use | [`.claude/agents/`](.claude/agents), [`.claude/skills/`](.claude/skills), [`specs/`](specs), [`harness/`](harness) |
 | **3. System architecture (vision)** | The "where to" — a specification for a Delivery OS with persisted state, a pattern library, an evaluation engine and a production control plane | Aspirational — partly implemented (see layer 4) | [`docs/system-architecture/`](docs/system-architecture) |
-| **4. Platform (real implementation)** | The same 9 agents running as an actual Next.js app: engagement form with automatic brief extraction (paste or upload .txt/.md/.pdf/.docx), sequential pipeline on Gemini 3.7 Flash with Claude Haiku 4.5 fallback, state in a local SQLite file, light and dark themes, and a consolidated Enterprise Report in HTML with PDF export | In use — runs on localhost by design, no deployment step | [`platform/`](platform) — see [`platform/README.md`](platform/README.md) |
+| **4. Platform (real implementation)** | The same 9 agents running as an actual Next.js app: engagement form with automatic brief extraction (paste or upload .txt/.md/.pdf/.docx), sequential pipeline on Gemini 3.7 Flash with DeepSeek V4.1 Flash and Claude Haiku 4.5 as fallbacks, state in a local SQLite file, light and dark themes, and a consolidated Enterprise Report in HTML with PDF export | In use — runs on localhost by design, no deployment step | [`platform/`](platform) — see [`platform/README.md`](platform/README.md) |
 
 Layer 3 remains largely target-architecture documentation — see the notice in [`docs/system-architecture/README.md`](docs/system-architecture/README.md). Layer 4 is where that vision becomes real code, starting with the "solo FDE" slice (no multi-tenancy, no RBAC yet).
 
@@ -102,7 +102,7 @@ Client ambiguity → Discovery → Opportunity scoring → Architecture → Prot
 | [`docs/`](docs) | Operational deep dives: pricing model, governance and security, reference stack, adaptation by client profile |
 | [`docs/system-architecture/`](docs/system-architecture) | FDE OS architecture vision: 20 system documents, 4 ADRs, JSON Schemas for the data contracts, templates and a reference use case |
 | [`docs/integrations/`](docs/integrations) | Feeding Phase 1 from instrumented process discovery instead of manual shadowing alone |
-| [`platform/`](platform) | The working Next.js app: 9 agents running on Gemini/Haiku, SQLite state, intake form with automatic extraction, rendered Enterprise Report |
+| [`platform/`](platform) | The working Next.js app: 9 agents running on Gemini, with DeepSeek and Haiku as fallbacks, SQLite state, intake form with automatic extraction, rendered Enterprise Report |
 | [`templates/`](templates) | Field-ready templates (qualification, blueprint, ROI, SOW, status report) |
 | [`checklists/`](checklists) | Per-phase quality checklists (Go/No-Go, go-live) |
 | [`.claude/agents/`](.claude/agents) | 9 AI agents — one orchestrator plus one specialist per phase or discipline, ready to use in Claude Code |

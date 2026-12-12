@@ -130,6 +130,7 @@ def _run_agent(
         system=agent.system_prompt,
         prompt=f"{brief}{context}\n\nProduce your artifact now.",
         max_tokens=AGENT_MAX_TOKENS,
+        artifact=True,
     )
 
     if result.truncated:

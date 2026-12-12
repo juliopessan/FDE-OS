@@ -92,7 +92,7 @@ Next.js API routes  ──────────────▶  SQLite (platf
 Delivery engine (../engine, Python)  ────────┘
         │  fde_engine/pipeline.py — nine agents in order, each call's
         │  context = brief + every prior agent's output
-        │  fde_engine/llm_client.py — Gemini first, Claude Haiku fallback
+        │  fde_engine/llm_client.py — Gemini, then DeepSeek (OpenRouter), then Haiku
         ▼
 Report renderer (fde_engine/render.py)
         │  synthesis markdown + phase artifacts → styled HTML,
@@ -151,12 +151,22 @@ that was killed, and the next run takes it over instead of locking the
 engagement forever.
 
 **Model routing.** `fde_engine/llm_client.py` centralizes every LLM call behind
-one `generate_text()` function: Gemini 3.7 Flash first, falling back to Claude
-Haiku 4.5 automatically if the Gemini call errors or `GEMINI_API_KEY` isn't
-set. Nine sequential agent calls plus a synthesis call is enough volume per
-engagement that a fast/cheap primary model matters; the fallback means a
-missing or rate-limited Gemini key degrades the pipeline instead of breaking
-it. Every phase run records which model actually answered, for the audit
+one `generate_text()` function and a chain of three providers, each tried only
+if its key is set: Gemini 3.7 Flash first, then DeepSeek V4.1 Flash through
+OpenRouter, then Claude Haiku 4.5. Nine sequential agent calls plus a synthesis
+call is enough volume per engagement that a fast/cheap primary model matters;
+the fallbacks mean a missing, rate-limited or out-of-credit Gemini key degrades
+the pipeline instead of breaking it.
+
+Two things keep the fallbacks honest. OpenRouter is asked to route only to
+endpoints that neither collect nor retain the prompt (`data_collection: deny`,
+`zdr: true`); if none qualifies, the call fails and moves on to Haiku rather
+than going somewhere that keeps client material. And both fallbacks write far
+longer than Gemini given the same prompt — with Gemini out of credit, Haiku
+wrote 10–24k tokens per agent, a run took 21 minutes instead of 3–5, and one
+artifact hit the ceiling and was cut off — so when a fallback writes a phase
+artifact it gets an explicit length budget, sized to what Gemini produces
+(~2,800 words on average). Every phase run records which model actually answered, for the audit
 trail. Every call has a timeout — without one, a hung request has no way to
 fail, and a stalled pipeline looks identical to a slow one. Gemini gets 180
 seconds for the whole answer, which its SDK passes to Google as the
@@ -255,8 +265,9 @@ sketched in
 - **Python 3.11+ delivery engine** in [`../engine`](../engine), installed with
   [uv](https://docs.astral.sh/uv/): the agents, model routing and report
   renderer.
-- **Gemini 3.7 Flash primary, Claude Haiku 4.5 fallback** (`google-genai`,
-  `anthropic`, both in the engine) — powers every agent in the roster.
+- **Gemini 3.7 Flash primary; DeepSeek V4.1 Flash via OpenRouter, then Claude
+  Haiku 4.5, as fallbacks** (`google-genai`, `httpx`, `anthropic`, all in the
+  engine) — powers every agent in the roster.
 - **`markdown-it-py`** with GFM tables, autolinks and task lists — the
   engine's Markdown renderer.
 - **`pdf-parse` + `mammoth`** — server-side text extraction for uploaded

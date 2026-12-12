@@ -5,7 +5,7 @@
     "phaseKey": "qualification",
     "phaseLabel": "Qualification",
     "mission": "Fit score, prospect research, GO/NO-GO recommendation",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Qualifying",
       "Scoring fit",
@@ -21,7 +21,7 @@
     "phaseKey": "qualification",
     "phaseLabel": "Qualification",
     "mission": "WBS + PERT effort estimate, solo-vs-reinforcement call",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Estimating",
       "Breaking down work",
@@ -37,7 +37,7 @@
     "phaseKey": "assessment",
     "phaseLabel": "Assessment",
     "mission": "Process classification, AI architecture blueprint, estimated ROI",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Assessing",
       "Shadowing the process",
@@ -53,7 +53,7 @@
     "phaseKey": "context",
     "phaseLabel": "Context Engineering",
     "mission": "Ingestion, RAG/vector design, connector map, golden set",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Ingesting",
       "Mapping sources",
@@ -69,7 +69,7 @@
     "phaseKey": "engineering",
     "phaseLabel": "Engineering",
     "mission": "Orchestration pattern, model routing, system architecture, ADR",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Architecting",
       "Choosing the pattern",
@@ -85,7 +85,7 @@
     "phaseKey": "engineering",
     "phaseLabel": "Engineering",
     "mission": "Autonomy matrix, guardrails, audit trail, go-live veto",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Hardening",
       "Drawing boundaries",
@@ -101,7 +101,7 @@
     "phaseKey": "engineering",
     "phaseLabel": "Engineering",
     "mission": "Independent Go/No-Go quality gate",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Validating",
       "Challenging assumptions",
@@ -117,7 +117,7 @@
     "phaseKey": "scale",
     "phaseLabel": "Scale",
     "mission": "Observability plan, realized ROI, runbook, retainer case",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Operating",
       "Wiring observability",
@@ -133,7 +133,7 @@
     "phaseKey": "scale",
     "phaseLabel": "Scale",
     "mission": "Company IQ extraction, cross-stack governance, pattern reuse, continuous improvement loop",
-    "model": "gemini-3.7-flash (fallback: claude-haiku-4-5)",
+    "model": "gemini-3.7-flash (fallback: deepseek-v4.1-flash, claude-haiku-4-5)",
     "activeVerbs": [
       "Compounding",
       "Extracting patterns",
