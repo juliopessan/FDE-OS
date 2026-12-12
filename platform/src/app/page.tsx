@@ -2,6 +2,7 @@ import Link from "next/link";
 import { StatusStrip } from "@/components/StatusStrip";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ApiKeyDialog } from "@/components/ApiKeyDialog";
+import { DemoButton, DemoTeaser } from "@/components/DemoTeaser";
 import { Eyebrow } from "@/components/Eyebrow";
 import { RotatingLine } from "@/components/RotatingLine";
 import { AGENT_ROSTER } from "@/lib/agents/roster";
@@ -174,6 +175,7 @@ export default function LandingPage() {
       <StatusStrip />
       <SiteHeader />
       <ApiKeyDialog />
+      <DemoTeaser />
 
       <main>
         {/* ─── Hero ─────────────────────────────────────────────────────── */}
@@ -217,6 +219,7 @@ export default function LandingPage() {
                 >
                   View the delivery model
                 </a>
+                <DemoButton className="mono-face text-label tracking-[0.12em] uppercase px-2 py-4 text-ink/70 hover:text-rustink transition-colors" />
               </div>
             </div>
 

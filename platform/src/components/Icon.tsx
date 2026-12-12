@@ -91,3 +91,19 @@ export function SpinnerIcon(p: IconProps = {}) {
     </svg>
   );
 }
+
+export function PlayIcon(p: IconProps = {}) {
+  return (
+    <svg {...svgProps(p)} className={p.className}>
+      <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function CloseIcon(p: IconProps = {}) {
+  return (
+    <svg {...svgProps(p)} className={p.className}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
