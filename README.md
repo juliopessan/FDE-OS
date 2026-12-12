@@ -2,8 +2,6 @@
 
 **Agentic Delivery Operating System for Forward Deployed Engineering**
 
-[![Watch the demo](https://img.shields.io/badge/demo-watch%20video-red)](https://www.youtube.com/watch?v=ZshHBkFd3RI)
-
 [![FDE OS demo film — one engagement, from intake to Enterprise Report (1:50)](platform/public/demo/fde-os-demo-poster.jpg)](platform/public/demo/fde-os-demo.mp4)
 
 **▶ [Watch the 1:50 demo film](platform/public/demo/fde-os-demo.mp4)** — one engagement, from intake to a consolidated Enterprise Report. The same film opens on the platform's landing page.
