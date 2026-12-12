@@ -13,9 +13,12 @@ import { CloseIcon, PlayIcon } from "@/components/Icon";
  * Opened deliberately (the hero's "Watch the demo"), it plays with sound
  * straight away.
  *
- * It opens by itself once: closing or watching it is remembered, so the page
- * does not ambush a returning visitor. Under prefers-reduced-motion it never
- * opens by itself and never autoplays.
+ * It opens by itself once per browser session: each new visit — which on the
+ * password-protected server is each sign-in — opens it again, but moving
+ * around within a visit does not. (It was once per browser, forever; after
+ * the first viewing a returning visitor never saw it again and read that as
+ * the video failing to load.) Under prefers-reduced-motion it never opens by
+ * itself and never autoplays.
  *
  * The player is a native <dialog>: Escape, focus containment and the backdrop
  * come from the browser rather than from code here.
@@ -45,16 +48,16 @@ export function DemoButton({ className = "" }: { className?: string }) {
 
 function rememberSeen() {
   try {
-    localStorage.setItem(SEEN_KEY, "1");
+    sessionStorage.setItem(SEEN_KEY, "1");
   } catch {
-    // Storage blocked (private window, policy): the film may open by itself
-    // again next visit — the worst case, and an acceptable one.
+    // Storage blocked (policy): the film may open by itself again on the next
+    // page load — the worst case, and an acceptable one.
   }
 }
 
 function alreadySeen() {
   try {
-    return localStorage.getItem(SEEN_KEY) === "1";
+    return sessionStorage.getItem(SEEN_KEY) === "1";
   } catch {
     return false;
   }

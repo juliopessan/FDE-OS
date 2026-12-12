@@ -18,5 +18,15 @@ services:
       traefik.http.routers.fde-os.entrypoints: websecure
       traefik.http.routers.fde-os.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
       traefik.http.routers.fde-os.middlewares: fde-os-auth
+      traefik.http.routers.fde-os.service: fde-os
       traefik.http.middlewares.fde-os-auth.basicauth.users: ${FDE_BASIC_AUTH:?set FDE_BASIC_AUTH}
       traefik.http.services.fde-os.loadbalancer.server.port: "3000"
+      # The demo film and its poster are public material (the film is in the
+      # repository). Serving them outside the password also matters for
+      # playback: Safari and iOS fetch video through a separate media loader
+      # that often does not reuse the page's basic-auth credentials, so a film
+      # behind the password opens an empty player there.
+      traefik.http.routers.fde-os-demo.rule: Host(`${FDE_DOMAIN:?set FDE_DOMAIN}`) && PathPrefix(`/demo/`)
+      traefik.http.routers.fde-os-demo.entrypoints: websecure
+      traefik.http.routers.fde-os-demo.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.fde-os-demo.service: fde-os
