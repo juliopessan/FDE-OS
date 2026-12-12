@@ -238,3 +238,47 @@ look inside one. It now compares each artifact's headline with its own body.
 
 **Owned by** `prompts/_report_style.md`, `prompts/assessor.md` and
 `prompts/qa.md`.
+
+### Emoji as status markers
+
+**Appeared as** `✅ GO`, `⚠️ CONDITIONAL`, `🛑 FAIL` in verdict columns, and a
+raised hand `✋` in front of each decision asked of the sponsor.
+
+**Why it fails.** An enterprise deliverable that reads like a chat transcript
+loses the room before the content is judged. The status was always also
+written in words, so the pictograph added nothing a sponsor needs.
+
+**Write instead** the status as a bold word: **GO**, **CONDITIONAL**,
+**BLOCKED**.
+
+**Owned by** `prompts/_report_style.md`. **Guarded by** `strip_emoji` in
+`engine/fde_engine/markdown.py`, which removes pictographs and keeps the
+typographic marks a report legitimately uses (✓ ✗ → ≥ ± and amounts).
+
+---
+
+## Print layout
+
+### Tables pushed whole to the next page, and words split down the first column
+
+**Appeared as** a printed report where nearly every table started at the top
+of a fresh page with half a page of white above it, a heading such as
+"Solo Feasibility:" stranded at the foot of the page before, and row labels
+split mid-word — "Recommendatio / n", "classificatio / n" — 237 times in one
+report.
+
+**Why it fails.** Two stylesheet rules, each reasonable alone. Tables were
+`break-inside: avoid`, so any table that did not fit the rest of a page moved
+whole; and cells were `overflow-wrap: anywhere`, which lowers every cell's
+minimum width to one character, so auto layout squeezed the label column and
+gave its width to short numeric columns.
+
+**Fix**, not the agent's: tables break between rows (rows never split, the
+header repeats); headings, h4 and bold one-line labels keep with what follows;
+cells use `overflow-wrap: break-word`, and long identifiers in tables get
+break points after `_ / .` so the two tables in 105 that carried one still fit
+the printed page. Measured on the same report at A4 width: 0 tables past the
+margin, 0 words split.
+
+**Owned by** `engine/fde_engine/assets/report.css` and `_break_long_tokens`
+in `engine/fde_engine/markdown.py`.

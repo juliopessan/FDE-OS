@@ -234,9 +234,21 @@
        resort. The width floor below keeps columns wide enough that the last
        resort is rarely reached.
     */
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     hyphens: none;
   }
+  /*
+    break-word, not anywhere, and that reverses an earlier choice on purpose.
+    anywhere lowers every cell's minimum width to a single character, so auto
+    layout felt free to squeeze the first column — the one with the row
+    labels — and handed its width to short numeric columns. On a printed
+    report that split "Recommendation", "classification" and "development"
+    mid-word down the left edge of every table. break-word keeps whole words
+    in the column-width calculation; only identifiers and links, the tokens
+    that genuinely cannot fit (BAPI_INCOMINGINVOICE_PARK, a long URL), may
+    still break anywhere.
+  */
+  .prose td code, .prose td a { overflow-wrap: anywhere; }
 
   /*
     Headers wrap at spaces, never inside a word.
@@ -377,16 +389,34 @@
     header.masthead { padding: 0 0 14px; border-bottom: 1px solid rgba(var(--ink-ch),0.2); }
     main { max-width: none; padding: 20px 0 0; }
 
-    .exec-summary { break-inside: avoid; }
     .phase-section { break-before: page; padding-top: 0; border-top: none; margin-top: 0; }
 
-    /* Nothing legible should be split across a page boundary. */
     .prose .table-scroll { overflow: visible; background: none; }
     .prose table { min-width: 0 !important; }
 
-    .prose table, .prose pre, .prose blockquote,
-    pre.mermaid, pre.code-block, .diagram-fallback { break-inside: avoid; }
+    /*
+      A table may break between pages; a row may not. Tables used to be
+      break-inside: avoid as a whole, which on a report full of them pushed
+      almost every table to the top of the next page and left half a page of
+      white above it — and a table taller than a page was split anyway, just
+      later. The header row repeats on each page the table continues onto.
+      The executive summary is no longer held together either: it runs to
+      several pages, and holding it only pushed what followed it.
+    */
+    .prose thead { display: table-header-group; }
     .prose tr, .prose li { break-inside: avoid; }
-    .prose h1, .prose h2, .prose h3 { break-after: avoid; }
+    .prose pre, .prose blockquote,
+    pre.mermaid, pre.code-block, .diagram-fallback { break-inside: avoid; }
+
+    /*
+      A heading stays with what it introduces. h4 and the bold one-line
+      labels agents write in place of a heading ("Solo Feasibility:") were
+      missing, so they were stranded at the foot of a page with their table on
+      the next.
+    */
+    .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6,
+    .prose p:has(> strong:only-child),
+    .prose p:has(+ .table-scroll) { break-after: avoid; }
+    .prose p { orphans: 3; widows: 3; }
     .prose img, .prose svg { max-width: 100% !important; height: auto !important; }
   }

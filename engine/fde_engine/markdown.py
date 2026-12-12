@@ -312,7 +312,7 @@ def _wrap_tables(html: str) -> str:
     """
 
     def wrap(match: re.Match[str]) -> str:
-        table = match.group(0)
+        table = _break_long_tokens(match.group(0))
         wide = len(_TH.findall(table)) >= _WIDE_TABLE_COLUMNS
         cls = "table-scroll wide" if wide else "table-scroll"
         return f'<div class="{cls}">{table}</div>'
@@ -320,9 +320,67 @@ def _wrap_tables(html: str) -> str:
     return _TABLE.sub(wrap, html)
 
 
+_TAG_SPLIT = re.compile(r"(<[^>]+>)")
+#: A run of 18+ characters with no space — an identifier, a path, a list of
+#: verbs glued with slashes. Ordinary English words are shorter.
+_LONG_TOKEN = re.compile(r"[^\s<>]{18,}")
+_NATURAL_BREAK = re.compile(r"(?<=[_/.])(?=[^\s])")
+
+
+def _break_long_tokens(table_html: str) -> str:
+    """Let identifiers in a table break at _ / . and nowhere else.
+
+    Table cells keep whole words when computing column widths (the stylesheet's
+    overflow-wrap: break-word), which is what stops "Recommendation" splitting
+    mid-word down a narrow first column. The cost is that a token with no space
+    — broker_push_with_approval_gate(), SELECT/UPDATE/DELETE — now counts as
+    one unbreakable word too, and on a printed page, where a table cannot
+    scroll, two of 105 tables ran past the margin because of one. A <wbr>
+    after each underscore, slash and dot gives those tokens the break points a
+    reader would choose, without making ordinary words breakable again.
+    """
+    parts = _TAG_SPLIT.split(table_html)
+    for i, part in enumerate(parts):
+        if part.startswith("<"):
+            continue
+        parts[i] = _LONG_TOKEN.sub(
+            lambda m: _NATURAL_BREAK.sub("<wbr>", m.group(0)), part
+        )
+    return "".join(parts)
+
+
+#: Pictographs: the emoji blocks, the miscellaneous symbols and dingbats they
+#: grew out of, plus the joiners and variation selectors that build emoji
+#: sequences. Agents reach for them as status markers — a check mark beside
+#: GO, a warning sign beside CONDITIONAL, a raised hand beside a decision —
+#: and in an enterprise deliverable they read as a chat transcript.
+#: Plain typographic marks a printed report legitimately uses survive: the
+#: check and cross U+2713/U+2717, arrows, ≥ ≤ ± and the rest.
+_EMOJI = re.compile(
+    "(?:"
+    "[\U0001F000-\U0001FAFF]"   # emoji, pictographs, flags, symbols & pictographs ext.
+    "|[\u2600-\u2712\u2714-\u2716\u2718-\u27BF]"  # misc symbols, dingbats (not ✓ ✗)
+    "|[\u2B00-\u2BFF]"          # ⭐ ⬛ and kin
+    "|[\u231A\u231B\u23E9-\u23FA]"  # ⌚ ⌛ ⏩–⏺
+    "|[\uFE0E\uFE0F\u200D\u20E3]"  # variation selectors, ZWJ, keycap
+    ")+ ?"
+)
+
+
+def strip_emoji(markdown: str) -> str:
+    """Remove emoji, and the space that followed one, from an artifact.
+
+    The status they decorated is always also written in words ("GO",
+    "BLOCKED"), so nothing is lost but the decoration.
+    """
+    return _EMOJI.sub("", markdown)
+
+
 def markdown_to_html(markdown: str) -> str:
     """Render an agent artifact, with every sanitiser applied first."""
-    html = _md.render(normalize_inline_tables(strip_inline_latex(markdown)))
+    html = _md.render(
+        normalize_inline_tables(strip_inline_latex(strip_emoji(markdown)))
+    )
 
     # Give every table its own scroll container. Below roughly 860px the agents'
     # wider tables — 7 columns of PERT estimates, a connector matrix — were

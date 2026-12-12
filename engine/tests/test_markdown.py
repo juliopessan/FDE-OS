@@ -132,3 +132,45 @@ def test_a_wide_table_is_marked_wide() -> None:
     )
     assert '<div class="table-scroll">' in narrow
     assert '<div class="table-scroll wide">' in wide
+
+
+# --- emoji -----------------------------------------------------------------
+
+@pytest.mark.parametrize("raw,clean", [
+    ("✅ **GO** — 22/25", "**GO** — 22/25"),
+    ("⚠️ **CONDITIONAL GO**", "**CONDITIONAL GO**"),
+    ("1. ✋ **Scope is locked:**", "1. **Scope is locked:**"),
+    ("🛑 **FAIL**", "**FAIL**"),
+    ("👍🏽 ok", "ok"),
+    # Typographic marks a printed report legitimately uses survive.
+    ("✓ Pass and ✗ Fail", "✓ Pass and ✗ Fail"),
+    ("≥ 85% → 90% ± 1, costs $18,500", "≥ 85% → 90% ± 1, costs $18,500"),
+])
+def test_emoji_are_stripped_and_typography_is_not(raw, clean):
+    from fde_engine.markdown import strip_emoji
+    assert strip_emoji(raw) == clean
+
+
+def test_a_rendered_table_carries_no_emoji():
+    html = markdown_to_html("| Phase | Verdict |\n|---|---|\n| QA | 🛑 **FAIL** |\n")
+    assert "🛑" not in html and "<strong>FAIL</strong>" in html
+
+
+# --- long tokens in tables -------------------------------------------------
+
+def test_identifiers_in_tables_break_at_natural_points_only():
+    html = markdown_to_html(
+        "| A | B |\n|---|---|\n"
+        "| broker_push_with_approval_gate() | SELECT/UPDATE/DELETE and Recommendation |\n"
+    )
+    assert "broker_<wbr>push_<wbr>with_<wbr>approval_<wbr>gate()" in html
+    assert "SELECT/<wbr>UPDATE/<wbr>DELETE" in html
+    # An ordinary word is never made breakable.
+    assert "Recommendation" in html and "Recommend<wbr>" not in html
+
+
+def test_break_points_never_touch_tag_attributes():
+    html = markdown_to_html(
+        "| Link |\n|---|\n| https://example.com/a_very_long/path_name |\n"
+    )
+    assert 'href="https://example.com/a_very_long/path_name"' in html

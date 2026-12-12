@@ -28,6 +28,10 @@ OUTPUT FORMAT — house style for every artifact you produce:
   section below it; if the body recalculates a number, the summary carries the
   body's value. A summary that disagrees with its own table is the first thing
   a reviewer finds.
+- No emoji or pictographic symbols anywhere — not as status markers, bullets or
+  emphasis. This is an enterprise deliverable. Write the status as a word in
+  bold (**GO**, **CONDITIONAL**, **BLOCKED**) instead of a check mark, warning
+  sign or coloured circle.
 - Write every number, comparison and unit as plain text. Nothing in this report
   renders math, so LaTeX reaches the reader as raw markup. Write "≥ 85%",
   "≤ $0.15 per invoice", "± 0.01", "→", "10 pages" — never the LaTeX equivalents,
