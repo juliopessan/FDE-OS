@@ -1,0 +1,37 @@
+# FDE OS on a server. Locally you do not need this — see the README.
+#
+#   docker compose -f compose.yaml -f compose.traefik.yaml up -d --build
+#
+# app.env holds the model keys (GEMINI_API_KEY and/or ANTHROPIC_API_KEY),
+# chmod 600. The key dialog in the browser deliberately refuses to write
+# keys from anywhere but localhost, so on a server they come from here.
+
+name: fde-os
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: app.env
+    environment:
+      # Set here, not left to the image: `environment` wins over env_file, and
+      # app.env is usually a copy of .env.example, whose DATABASE_URL points
+      # inside the container — a database a rebuild would silently erase.
+      DATABASE_URL: file:/data/local.db
+    volumes:
+      - fde-data:/data
+    # Loopback only. The internet reaches it through Traefik, behind HTTPS
+    # and a password (compose.traefik.yaml); this port is for checks on the
+    # host itself.
+    ports:
+      - "127.0.0.1:3010:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  # Engagements and reports: client material. Back it up; never prune it.
+  fde-data:

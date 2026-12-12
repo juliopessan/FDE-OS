@@ -1,0 +1,22 @@
+# Publishes the app behind a Traefik already running on the host (docker
+# provider, exposedbydefault=false, certresolver `letsencrypt`), with HTTPS
+# and a password in front of every page and API route.
+#
+# The password is not optional. FDE OS has no accounts of its own — it was
+# built for one operator on one machine — so without this anyone who finds
+# the address can read every engagement and run pipelines on your model keys.
+#
+# .env (next to this file, chmod 600):
+#   FDE_DOMAIN=fde.example.com
+#   FDE_BASIC_AUTH='user:$apr1$...'     # openssl passwd -apr1, single-quoted
+
+services:
+  app:
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.fde-os.rule: Host(`${FDE_DOMAIN:?set FDE_DOMAIN}`)
+      traefik.http.routers.fde-os.entrypoints: websecure
+      traefik.http.routers.fde-os.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.fde-os.middlewares: fde-os-auth
+      traefik.http.middlewares.fde-os-auth.basicauth.users: ${FDE_BASIC_AUTH:?set FDE_BASIC_AUTH}
+      traefik.http.services.fde-os.loadbalancer.server.port: "3000"

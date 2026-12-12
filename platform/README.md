@@ -341,8 +341,7 @@ Three deliberate choices sit behind it:
 
 ## Running it
 
-There is no deployment step. FDE OS is meant to run on the operator's own
-machine:
+FDE OS is meant to run on the operator's own machine:
 
 ```bash
 npm run db:migrate   # once, creates local.db
@@ -364,3 +363,35 @@ not oversights:
   belongs to the multi-FDE platform in
   [`../docs/system-architecture/15-roadmap.md`](../docs/system-architecture/15-roadmap.md),
   not here.
+
+### On a server you control
+
+When one operator wants the same instance from more than one machine, the
+repository root carries a `Dockerfile` and two compose files for a server
+already running Traefik with Let's Encrypt:
+
+```bash
+# on the server, in a clone of the repository
+cp platform/.env.example app.env && nano app.env               # keys, not in shell history
+openssl passwd -apr1                                               # hash a password
+printf "FDE_DOMAIN=fde.example.com\nFDE_BASIC_AUTH='you:<hash>'\n" > .env
+chmod 600 app.env .env
+docker compose -f compose.yaml -f compose.traefik.yaml up -d --build
+```
+
+The image holds the app and the engine together, because the app runs the
+engine as a subprocess. Engagements live on the `fde-data` volume.
+
+This changes the promise above, and it should be a decision, not a default:
+
+- **The data now lives on that server.** Client material sits wherever the
+  volume is, readable by anyone with root on that host. On a shared server
+  that is everyone who administers the other things running there.
+- **The password is the only door.** There are still no accounts. The
+  Traefik basic-auth middleware in `compose.traefik.yaml` is required, not
+  optional: without it, anyone who finds the address can read every
+  engagement and run pipelines billed to your model keys.
+- **Keys come from `app.env`, not the browser.** The key dialog refuses to
+  write from anywhere but localhost, on purpose, so it stays inert on a
+  server.
+
