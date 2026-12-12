@@ -9,6 +9,14 @@
 
 FROM node:22-bookworm-slim
 
+# The slim image has no system CA bundle. Node never notices — it ships its
+# own — but the engine's Python verifies TLS against the system store, so
+# without this every model call fails with CERTIFICATE_VERIFY_FAILED while
+# the app itself looks healthy.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
 # uv installs the engine's Python and its dependencies from uv.lock.
 COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
 ENV UV_PYTHON_INSTALL_DIR=/opt/uv-python \
