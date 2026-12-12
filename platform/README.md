@@ -2,6 +2,8 @@
 
 ![FDE OS landing page](docs/screenshot-landing-page.png)
 
+**▶ [Watch the 1:50 demo film](public/demo/fde-os-demo.mp4)** — the landing page opens it, centred, on a first visit: muted until the visitor asks for sound, since browsers refuse to autoplay audio, and never again once it has been watched or closed (`src/components/DemoTeaser.tsx`).
+
 A solo Forward Deployed Engineer sells and delivers applied Gen AI engagements
 alone: qualifying the opportunity, sizing the effort, running discovery,
 designing the architecture, writing the guardrails, running QA, and reporting
@@ -367,7 +369,8 @@ Two consequences worth being explicit about, since they are trade-offs and
 not oversights:
 
 - **No hosted demo link.** Anyone evaluating this clones it and runs it. The
-  [demo video](https://youtu.be/ZCILaPLkYBU) exists for people who want to see
+  [demo film](public/demo/fde-os-demo.mp4) and the longer
+  [walkthrough](https://youtu.be/ZCILaPLkYBU) exist for people who want to see
   it working without that.
 - **One machine, one operator.** There is no auth and no multi-tenant
   isolation because there is no shared instance to protect. Adding either

@@ -4,6 +4,10 @@
 
 [![Watch the demo](https://img.shields.io/badge/demo-watch%20video-red)](https://www.youtube.com/watch?v=ZshHBkFd3RI)
 
+[![FDE OS demo film — one engagement, from intake to Enterprise Report (1:50)](platform/public/demo/fde-os-demo-poster.jpg)](platform/public/demo/fde-os-demo.mp4)
+
+**▶ [Watch the 1:50 demo film](platform/public/demo/fde-os-demo.mp4)** — one engagement, from intake to a consolidated Enterprise Report. The same film opens on the platform's landing page.
+
 FDE OS turns an engagement brief into a structured first draft of qualification, discovery, capacity, architecture, security and delivery artifacts. It combines a repeatable four-phase methodology with **nine specialist agents** and a working local web platform.
 
 **Why it matters:** it standardizes repetitive engagement work so Forward Deployed Engineers can spend more time on client context, technical judgment and decisions that require human ownership.
