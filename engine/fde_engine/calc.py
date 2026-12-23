@@ -333,6 +333,8 @@ def calculate_roi(inputs: dict, assumptions: Assumptions, source_text: str) -> C
     # The labour rate: the operator's, else the client's own words, else none.
     currency = assumptions.currency
     rate, rate_source = assumptions.hourly_rate, "Set by the engagement team"
+    if not isinstance(inputs.get("hourlyRate"), (dict, type(None))):
+        raise CalcInputError('inputs.hourlyRate must be null or {"value", "quote"}.')
     if rate is None and isinstance(inputs.get("hourlyRate"), dict):
         claimed, stated, note = _sourced(inputs["hourlyRate"], "hourlyRate", source_text)
         if stated and _PER_HOUR.search(note):

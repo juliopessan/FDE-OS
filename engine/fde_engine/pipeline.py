@@ -51,16 +51,21 @@ def _client_text(engagement: dict[str, object]) -> str:
 
 def _assumptions_brief(assumptions: calc.Assumptions) -> str:
     rate = (
-        "Not provided by the client or the engagement team"
+        "not set by the engagement team. If the client's own text states it, that figure stands"
         if assumptions.hourly_rate is None
         else f"{assumptions.currency} {assumptions.hourly_rate:g} per hour"
     )
+    # Never "not provided by the client" here: nobody has read the intake for it
+    # yet, and agents told so discarded a rate the client had stated.
+    currency = assumptions.currency
+    if assumptions.hourly_rate is None:
+        currency += ", unless the client states amounts in another"
     return f"""
 
 ## Engagement assumptions (set by the engagement team)
 
 - Loaded labour cost: {rate}
-- Currency for cost inputs: {assumptions.currency}
+- Currency for cost inputs: {currency}
 - Delivery capacity: {assumptions.weekly_hours:g} billable hours per person per week
 - Effort buffer: {assumptions.buffer_pct:g}%"""
 

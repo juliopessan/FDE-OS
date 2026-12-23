@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -45,6 +46,10 @@ DEEPSEEK_MODEL = "deepseek-flash"
 #: Haiku is streamed, so this is how long the stream may go silent — 90
 #: seconds without a byte is a hung connection, however long the answer.
 CALL_TIMEOUT_SECONDS = 90.0
+
+#: And the longest the whole answer may take. A stream kept open by keep-alives
+#: never goes silent: one call that usually takes a minute sat for eleven.
+HAIKU_DEADLINE_SECONDS = 240.0
 
 #: Gemini's SDK forwards the timeout to Google as the deadline for the whole
 #: operation, and the server enforces it with a 504 DEADLINE_EXCEEDED. Agents
@@ -316,7 +321,25 @@ def _with_haiku(
         system=system,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
-        message = stream.get_final_message()
+        expired = threading.Event()
+
+        def expire() -> None:
+            expired.set()
+            stream.close()
+
+        timer = threading.Timer(HAIKU_DEADLINE_SECONDS, expire)
+        timer.daemon = True
+        timer.start()
+        try:
+            message = stream.get_final_message()
+        except Exception:
+            if not expired.is_set():
+                raise
+        finally:
+            timer.cancel()
+        # Closing may also end the stream quietly, with half an answer.
+        if expired.is_set():
+            raise TimeoutError(f"Haiku did not finish within {HAIKU_DEADLINE_SECONDS:.0f} seconds.")
 
     # A refusal is a normal response with its own stop reason, not an API error.
     if message.stop_reason == "refusal":

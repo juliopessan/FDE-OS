@@ -204,3 +204,26 @@ def test_haiku_without_an_answer_is_a_failure(monkeypatch, stop, blocks):
     _haiku_answers(monkeypatch, *blocks, stop_reason=stop)
     with pytest.raises(RuntimeError, match="Haiku"):
         llm_client._with_haiku("k", system="s", prompt="p", max_tokens=10)
+
+
+def test_haiku_that_never_finishes_is_cut_at_the_deadline(monkeypatch):
+    import threading
+    from types import SimpleNamespace
+
+    import anthropic
+
+    closed = threading.Event()
+
+    class Stream:
+        def __enter__(self):
+            # Ends quietly once closed, with half an answer.
+            return SimpleNamespace(close=closed.set, get_final_message=lambda: closed.wait(5))
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(llm_client, "HAIKU_DEADLINE_SECONDS", 0.05)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **_: SimpleNamespace(
+        messages=SimpleNamespace(stream=lambda **_: Stream())))
+    with pytest.raises(TimeoutError, match="did not finish"):
+        llm_client._with_haiku("k", system="s", prompt="p", max_tokens=10)

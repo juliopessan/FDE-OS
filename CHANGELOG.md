@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **An hourly cost the client states is now used.** The engine told the agents
+  the client had not provided one whenever the team had not set it, so they threw
+  the client's figure away. Found by the fixed cases, on two models.
+- **Scenario figures are no longer copied from the prompt's example**, which now
+  has blanks where it had numbers. Recalculate or rerun reports whose scenarios
+  read 40%, 60% and 75%.
+- **A Haiku call has a deadline of four minutes**, not only a limit on silence.
 - **The fixed eval cases can run on DeepSeek's own API**, which reports the credit
   left. Engagements cannot reach it: it may store and train on what it is sent.
 - **The last fallback is now Claude Haiku 5.5**, at a tenth of Haiku 4.5's price.

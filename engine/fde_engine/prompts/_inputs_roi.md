@@ -9,27 +9,31 @@ tables:
   "unit": "invoices",
   "volumePerMonth": {"value": 12000, "quote": "approximately 12,000 invoices per month"},
   "minutesPerItem": {"value": 14, "quote": "average handling time of 14 minutes"},
-  "hourlyRate": null,
-  "currency": "USD",
+  "hourlyRate": "<null, or value and quote>",
+  "currency": "<three-letter code>",
   "targetReductionPct": {"value": 70, "quote": "reduce manual effort by 60-70%"},
-  "costPerItem": 0.08,
-  "fixedMonthlyCost": 1500,
-  "costBasis": "Two to three pages of OCR plus one extraction call per invoice",
+  "costPerItem": "<number>",
+  "fixedMonthlyCost": "<number>",
+  "costBasis": "<what the two costs are made of>",
   "scenarios": {
-    "conservative": {"autonomousShare": 0.40, "minutesPerAutonomousItem": 0.5, "minutesPerException": 7},
-    "expected": {"autonomousShare": 0.60, "minutesPerAutonomousItem": 0.5, "minutesPerException": 5},
-    "optimistic": {"autonomousShare": 0.75, "minutesPerAutonomousItem": 0.5, "minutesPerException": 4}
+    "conservative": {"autonomousShare": "<number>", "minutesPerAutonomousItem": "<number>", "minutesPerException": "<number>"},
+    "expected": {"autonomousShare": "<number>", "minutesPerAutonomousItem": "<number>", "minutesPerException": "<number>"},
+    "optimistic": {"autonomousShare": "<number>", "minutesPerAutonomousItem": "<number>", "minutesPerException": "<number>"}
   }
 }
 ```
 
+- Replace every `<…>`. Those are your judgement about this client's process:
+  explain in your prose what in the intake each scenario rests on.
 - `quote` is copied word for word from the client's text and contains the
   number. The engine checks it. If the client did not state the figure, leave
   `quote` out and give `basis` instead: {"value": 9, "basis": "midpoint of the
   stated 6 to 12 minutes"}. It will be labelled an assumption.
-- `hourlyRate` stays null unless the client wrote what an hour of this team
-  costs. Never estimate it. Without it the engine shows value at several rates
-  rather than one saving. Say that no saving is quoted; do not say the report
+- `hourlyRate`: look in the client's text for what an hour of this team costs.
+  If it is there, use it, as {"value": …, "quote": "…"} with the words "per hour"
+  inside the quote, and set `currency` to the client's. It needs no further
+  confirmation to be used. If it is not there, null; never estimate it.
+  Without it the engine shows value at several rates rather than one saving. Say that no saving is quoted; do not say the report
   shows no money values, because that illustrative table does.
 - `targetReductionPct` is the client's own target; use the upper end of a
   range. Leave it out if they gave none.

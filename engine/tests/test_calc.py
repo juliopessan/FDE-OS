@@ -208,3 +208,13 @@ def test_agent_text_cannot_break_out_of_a_table_cell():
 def test_an_unreadable_block_says_why(artifact):
     with pytest.raises(CalcInputError):
         calc.calculate("roi", artifact, Assumptions(), CLIENT)
+
+
+def test_the_prompts_example_cannot_be_copied_as_an_answer():
+    from pathlib import Path
+
+    import fde_engine
+
+    prompt = (Path(fde_engine.__file__).parent / "prompts" / "_inputs_roi.md").read_text("utf-8")
+    with pytest.raises(CalcInputError, match="must be a number"):
+        calc.calculate("roi", prompt, Assumptions(), "")

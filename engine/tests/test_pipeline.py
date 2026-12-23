@@ -369,3 +369,9 @@ def test_the_operators_assumptions_reach_the_agents_and_the_figures(conn, model)
     assert "10 billable hours per person per week" in model.prompts[3]
     # 600 items × 10 min = 100 h; half of them at 6 min leaves 30 h.
     assert "| Released hours at EUR 50 | EUR 1,800 | EUR 3,500 | EUR 4,500 |" in model.prompts[3]
+
+
+def test_an_unset_rate_is_not_reported_as_missing_from_the_client():
+    brief = pipeline._assumptions_brief(pipeline.calc.Assumptions())
+    assert "not provided" not in brief.lower()
+    assert "that figure stands" in brief

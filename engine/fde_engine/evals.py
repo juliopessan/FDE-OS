@@ -158,11 +158,12 @@ def run_case(name: str, case: dict, provider: str, schema_from: Path, resume: bo
         ).fetchone()[0]
     finally:
         conn.close()
-    if error is None:
-        path.unlink()
+    passed = error is None and not outcome["unexpected"] and not outcome["findings"]
+    if passed:
+        path.unlink()  # a case that did not pass keeps its artifacts, to see why
     return {
         "case": name,
-        "passed": error is None and not outcome["unexpected"] and not outcome["findings"],
+        "passed": passed,
         **({"error": error, "resumable": True} if error else {}),
         **outcome,
         "corrections": corrections,

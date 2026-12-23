@@ -63,6 +63,7 @@ def test_a_figure_the_case_did_not_expect_fails_it(app_db, model):
         "baselineHours: expected 1500.0, got 100.0",
         "clientStated: expected ['volumePerMonth'], got []",
     ]
+    assert (evals.RESULTS_DIR / "c-deepseek.db").exists()  # kept, to see why
 
 
 def test_a_run_that_breaks_is_a_failed_case_and_still_costed(app_db, model):
@@ -72,7 +73,8 @@ def test_a_run_that_breaks_is_a_failed_case_and_still_costed(app_db, model):
     assert result["costUsd"] > 0
 
 
-def test_a_broken_case_keeps_what_was_paid_for_and_resumes(app_db, model):
+def test_a_broken_case_keeps_what_was_paid_for_and_resumes(app_db, model, monkeypatch):
+    monkeypatch.setattr(evals, "check_engagement", lambda *_: {"checks": []})
     case = {"engagement": {"customer_name": "F", "objective": "o"}, "expect": {"baselineHours": 100.0}}
     model.fail_on = 10  # the synthesis, after all nine agents
     first = evals.run_case("c", case, "deepseek", app_db)
