@@ -33,6 +33,7 @@ ROI (payback months) = Total engagement investment (Phases 1-3) / Monthly saving
 
 ## Common mistakes to avoid
 
+- Supplying a labour rate the client never gave. Without one, report the hours released and what they would be worth at several rates, never a single saving. The platform enforces this in `engine/fde_engine/calc.py`.
 - Forgetting fixed infrastructure cost (VectorDB, observability) — it inflates ROI artificially.
 - Assuming 100% autonomous runs without accounting for the real HITL share set by the autonomy matrix (`fde-guardrails`).
 - Presenting a single payback number with no confidence range in Phase 1.

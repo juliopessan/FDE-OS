@@ -203,6 +203,16 @@ markdown to render from; the route falls back to that row's
 `html_content`, frozen as it was the day `regenerate-report` last wrote it —
 running `regenerate-report` once upgrades it to the render-on-read form.
 
+**The figures are calculated, not written.** Capacity Planning and Assessment
+hand the engine inputs; `fde_engine/calc.py` does the PERT, buffer, calendar,
+ROI and sensitivity arithmetic. The Assumptions panel on the engagement page
+sets the three inputs that belong to the operator: the client's loaded cost per
+hour, billable hours per week (25 by default) and the effort buffer (20%). Left
+empty, the hourly cost is reported as not provided and no saving is quoted,
+because an agent asked for one invents a different rate on every run. Changing
+an assumption on a finished engagement offers to recalculate the report, which
+re-runs eight agents and is billed.
+
 **Consumption is priced at the rate that was in effect the day it ran.**
 Every phase run already stored the token counts the provider reported;
 `src/lib/token-cost.ts` turns them into the input/output/cost strip on the
@@ -211,7 +221,9 @@ rate table carries an expiry (Gemini 3.7 Flash is promotional until
 2026-12-31, then doubles), so a run is priced by its own date rather than by
 today's — otherwise every past engagement would silently re-price itself on
 New Year's Day. And the totals include re-runs and repairs of truncated
-phases, because those attempts were billed too. The figure stays on the
+phases, because those attempts were billed too. So are the
+synthesis, the brief extraction, corrections and Gemini's reasoning tokens,
+which runs before 2026-12-23 did not record: their cost reads low. The figure stays on the
 internal dashboard and out of the Enterprise Report: the report is a client
 deliverable, and an AI cost line beside an investment recommendation argues
 against you.

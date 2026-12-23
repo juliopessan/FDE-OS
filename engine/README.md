@@ -94,10 +94,20 @@ uv run fde-engine --db /tmp/copy.db regenerate-report <id>
 | `fde_engine/roster.py` | Composes each agent's body with the shared house style and closing section. |
 | `fde_engine/llm_client.py` | Gemini 3.7 Flash, falling back to DeepSeek V4.1 Flash (OpenRouter), then Claude Haiku 4.5. |
 | `fde_engine/pipeline.py` | The nine agents in order, then the master synthesis. |
+| `fde_engine/calc.py` | The effort and ROI arithmetic, from inputs the agents supply. |
 | `fde_engine/markdown.py` | The sanitisers: LaTeX, crammed tables, Mermaid line breaks. |
 | `fde_engine/render.py` | The consolidated report. |
 | `fde_engine/assets/` | The report stylesheet and its Mermaid bootstrap, as CSS and JS. |
 | `fde_engine/db.py` | The same SQLite file the app reads. |
+
+## Who does the arithmetic
+
+The engine. Capacity Planning and Assessment supply inputs in a fenced JSON
+block — three-point hours, automation shares, handling times — and `calc.py`
+turns it into tables before the artifact is stored. A figure counts as the
+client's only if the agent's quote is really in the intake, and without a labour
+rate from the client or the operator the report quotes no saving. Why:
+[ADR-0005](../docs/system-architecture/adrs/implemented/architecture/ADR-0005-engine-calculates-report-figures.md).
 
 ## Tests
 

@@ -17,12 +17,15 @@ import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
+from . import calc
 from . import db as store
 from .llm_client import GenerateResult, generate_text
 from .render import PhaseReport, render_consolidated_report
 from .roster import (
+    CALCULATED_BY_ENGINE,
     AgentDefinition,
     agent_roster,
+    calculation_inputs_prompt,
     extract_brief_prompt,
     master_synthesis_prompt,
 )
@@ -37,6 +40,28 @@ AGENT_MAX_TOKENS = 24_000
 
 #: The executive summary is a synthesis, not a full artifact — short by design.
 SYNTHESIS_MAX_TOKENS = 8_000
+
+
+def _client_text(engagement: dict[str, object]) -> str:
+    """Everything the client said, for checking a quoted figure against."""
+    fields = ("objective", "currentBaseline", "constraints", "rawIntake")
+    return "\n".join(str(engagement.get(f) or "") for f in fields)
+
+
+def _assumptions_brief(assumptions: calc.Assumptions) -> str:
+    rate = (
+        "Not provided by the client or the engagement team"
+        if assumptions.hourly_rate is None
+        else f"{assumptions.currency} {assumptions.hourly_rate:g} per hour"
+    )
+    return f"""
+
+## Engagement assumptions (set by the engagement team)
+
+- Loaded labour cost: {rate}
+- Currency for cost inputs: {assumptions.currency}
+- Delivery capacity: {assumptions.weekly_hours:g} billable hours per person per week
+- Effort buffer: {assumptions.buffer_pct:g}%"""
 
 
 def _engagement_brief(engagement: dict[str, object]) -> str:
@@ -144,6 +169,40 @@ def _run_agent(
     return result
 
 
+def _calculated(
+    conn: sqlite3.Connection, engagement_id: str, kind: str, artifact: str
+) -> tuple[str, calc.Calculation]:
+    """Calculate an artifact's figures and write them into it.
+
+    A block that cannot be calculated gets one correction: the model is asked
+    for the block alone, with the reason, which costs far less than writing the
+    artifact again. If that fails too the phase fails — a report with figures
+    nobody calculated is what this exists to prevent, and the run resumes here.
+    """
+    engagement = store.get_engagement(conn, engagement_id)
+    assumptions = store.get_assumptions(conn, engagement_id)
+    client_text = _client_text(engagement)
+    try:
+        calculation = calc.calculate(kind, artifact, assumptions, client_text)
+    except calc.CalcInputError as err:
+        log.warning("engagement=%s %s inputs rejected: %s", engagement_id, kind, err)
+        fix = generate_text(
+            system=calculation_inputs_prompt(kind),
+            prompt=(
+                f"{_engagement_brief(engagement)}{_assumptions_brief(assumptions)}\n\n"
+                f"## The artifact\n\n{artifact}\n\n## What is wrong with its block\n\n{err}\n\n"
+                f"Reply with the corrected ```json fde-{kind} block and nothing else."
+            ),
+            max_tokens=AGENT_MAX_TOKENS,
+        )
+        store.record_model_call(
+            conn, engagement_id=engagement_id, purpose=f"{kind}-correction", model=fix.model,
+            prompt_tokens=fix.prompt_tokens, completion_tokens=fix.completion_tokens,
+        )
+        calculation = calc.calculate(kind, fix.text, assumptions, client_text)
+    return calc.apply(artifact, calculation), calculation
+
+
 def _run_agents(
     conn: sqlite3.Connection,
     engagement_id: str,
@@ -169,26 +228,40 @@ def _run_agents(
             model=agent.model,
         )
 
+        result = None
         try:
             result = _run_agent(agent, brief, prior)
+            text, calculation = result.text, None
+            if kind := CALCULATED_BY_ENGINE.get(agent.key):
+                text, calculation = _calculated(conn, engagement_id, kind, text)
         except Exception as err:
             store.fail_phase_run(conn, run_id, str(err))
+            if result:  # written and billed, then rejected
+                store.record_model_call(
+                    conn, engagement_id=engagement_id, purpose=f"{agent.key}-rejected",
+                    model=result.model, prompt_tokens=result.prompt_tokens,
+                    completion_tokens=result.completion_tokens,
+                )
             raise
 
         completed_at = store.complete_phase_run(
             conn,
             run_id,
             model=result.model,
-            output_markdown=result.text,
+            output_markdown=text,
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
         )
+        if calculation:
+            store.insert_calculation(
+                conn, engagement_id=engagement_id, run_id=run_id, calculation=calculation
+            )
 
         prior.append(
             PhaseReport(
                 agent_name=agent.name,
                 phase_label=agent.phase_label,
-                output=result.text,
+                output=text,
                 started_at=started_at,
                 completed_at=completed_at,
             )
@@ -223,6 +296,10 @@ def _synthesize(
             f"{_joined(phase_reports)}"
         ),
         max_tokens=SYNTHESIS_MAX_TOKENS,
+    )
+    store.record_model_call(
+        conn, engagement_id=engagement_id, purpose="synthesis", model=synthesis.model,
+        prompt_tokens=synthesis.prompt_tokens, completion_tokens=synthesis.completion_tokens,
     )
 
     if synthesis.truncated:
@@ -308,7 +385,9 @@ def run_engagement_pipeline(
             )
 
         prior = [_stored(a, latest[a.key]) for a in roster[:start]]
-        brief = _engagement_brief(engagement)
+        brief = _engagement_brief(engagement) + _assumptions_brief(
+            store.get_assumptions(conn, engagement_id)
+        )
         _run_agents(conn, engagement_id, brief, roster[start:], prior)
         summary = _synthesize(conn, engagement, prior)
 
@@ -343,11 +422,12 @@ EXTRACT_BRIEF_MAX_TOKENS = 8_000
 _FENCE = re.compile(r"^```(?:json)?\s*([\s\S]*?)\s*```$")
 
 
-def extract_brief(raw_intake: str) -> dict[str, str]:
+def extract_brief(raw_intake: str) -> tuple[dict[str, str], GenerateResult]:
     """Turn a client's discovery document into the six intake fields.
 
     Asked for JSON and usually given JSON, but models wrap it in a fence often
-    enough that unwrapping is cheaper than insisting.
+    enough that unwrapping is cheaper than insisting. The call itself comes back
+    too: there is no engagement yet to charge it to, so the caller records it.
     """
     if not raw_intake.strip():
         raise ValueError("rawIntake is required.")
@@ -371,7 +451,7 @@ def extract_brief(raw_intake: str) -> dict[str, str]:
     if fenced := _FENCE.match(text):
         text = fenced.group(1)
 
-    return json.loads(text)
+    return json.loads(text), result
 
 
 def repair_phase(
@@ -405,6 +485,7 @@ def repair_phase(
                 )
             prior.append(_stored(agent, latest[agent.key]))
 
-        return _run_agents(
-            conn, engagement_id, _engagement_brief(engagement), roster[start:], prior
+        brief = _engagement_brief(engagement) + _assumptions_brief(
+            store.get_assumptions(conn, engagement_id)
         )
+        return _run_agents(conn, engagement_id, brief, roster[start:], prior)

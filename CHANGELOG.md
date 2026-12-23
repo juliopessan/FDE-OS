@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- **The engine calculates effort and ROI; agents only supply the inputs.** The
+  same client had been assessed at anything from $659,520 to $1,028,160 a year,
+  because each run invented a labour rate. A figure is now the client's only if
+  their words, quoted, contain it, and without a rate no saving is quoted.
+  Estimates gain the buffer, standard deviation and hours by role the method
+  always required. Assumptions are editable per engagement, and the cost shown
+  includes the synthesis, brief extraction and reasoning tokens. See ADR-0005.
+
 - **The two open deliverable defects are closed, and one of them was layer
   drift.** The ROI section stated a single net benefit derived from an
   unvalidated labour rate — but the method had required a range all along

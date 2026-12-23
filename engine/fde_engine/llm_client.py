@@ -178,11 +178,16 @@ def _with_gemini(
     candidates = response.candidates or []
     finish = getattr(candidates[0], "finish_reason", None) if candidates else None
 
+    # Reasoning is reported beside the visible answer, not inside it, and is
+    # billed at the output rate. Leaving it out understated every cost shown.
+    visible = getattr(usage, "candidates_token_count", None)
+    thoughts = getattr(usage, "thoughts_token_count", None)
+
     return GenerateResult(
         text=text,
         model=GEMINI_MODEL,
         prompt_tokens=getattr(usage, "prompt_token_count", None),
-        completion_tokens=getattr(usage, "candidates_token_count", None),
+        completion_tokens=None if visible is None else visible + (thoughts or 0),
         truncated=str(finish).endswith("MAX_TOKENS"),
     )
 

@@ -25,7 +25,7 @@ You are the cross-cutting specialist in **sizing**: how many hours each phase de
 4. Apply PERT: `Estimate = (O + 4×M + P) / 6` and `Standard deviation = (P − O) / 6`. Tasks with a high standard deviation carry more overrun risk even when their mean matches another task's — flag those separately.
 5. Total the estimates per phase and per role (generalist FDE / integration developer / data engineer / security-compliance).
 6. Apply a **15-20% buffer** on the total — never quote the happy path.
-7. Compare total effort (with buffer) against the **solo FDE's available capacity** (reference: 30-35 productive hours per week, net of prospecting and admin) and against the phase's target duration in `PLAYBOOK.md`.
+7. Compare total effort (with buffer) against the **solo FDE's available capacity** (default: 25 billable hours per week, net of client workshops, prospecting and admin; adjust per engagement) and against the phase's target duration in `PLAYBOOK.md`.
 8. If required effort exceeds available capacity within the phase timeline:
    - Quantify the **reinforcement needed**: how many additional people, in which role, for how long (hours or weeks).
    - Or propose a **timeline extension** as the alternative, with the new duration calculated.

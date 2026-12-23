@@ -6,18 +6,21 @@ import { Eyebrow } from "@/components/Eyebrow";
 import { ApiKeyDialog } from "@/components/ApiKeyDialog";
 import { AGENT_ROSTER } from "@/lib/agents/roster";
 import { ActiveVerb } from "@/components/ActiveVerb";
+import { AssumptionsPanel } from "@/components/AssumptionsPanel";
 import { formatElapsed, formatTotalElapsed } from "@/lib/format-elapsed";
 import {
+  FULL_COST_SINCE,
   formatTokens,
   formatUsd,
   RATES_VERIFIED_ON,
   summarizeConsumption,
 } from "@/lib/token-cost";
-import type { Engagement, PhaseRun, Report } from "@/lib/db/schema";
+import type { Engagement, ModelCall, PhaseRun, Report } from "@/lib/db/schema";
 
 interface EngagementData {
   engagement: Engagement;
   runs: PhaseRun[];
+  calls: ModelCall[];
   report: Report | null;
 }
 
@@ -65,10 +68,10 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     return () => clearInterval(t);
   }, [polling, load]);
 
-  async function handleRun() {
+  async function handleRun(action: "run" | "recalculate" = "run") {
     setRunning(true);
     setError(null);
-    const res = await fetch(`/api/engagements/${id}/run`, { method: "POST" });
+    const res = await fetch(`/api/engagements/${id}/${action}`, { method: "POST" });
     const body = await res.json();
     setRunning(false);
     // 409 means another tab's run holds the engagement. That run is fine, and
@@ -89,7 +92,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     );
   }
 
-  const { engagement, runs, report } = data;
+  const { engagement, runs, calls, report } = data;
   // Runs arrive oldest first, so the Map keeps each agent's newest attempt.
   const runByAgent = new Map(runs.map((r) => [r.agentKey, r]));
   const pipelineDone = engagement.status === "completed" && report;
@@ -104,7 +107,8 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
     ? [...runByAgent.values()].find((r) => r.status === "failed")
     : undefined;
   const totalElapsed = formatTotalElapsed(runs);
-  const consumption = summarizeConsumption(runs);
+  const consumption = summarizeConsumption([...runs, ...calls]);
+  const costReadsLow = runs.some((r) => (r.completedAt ?? r.startedAt ?? FULL_COST_SINCE) < FULL_COST_SINCE);
 
   return (
     <div className="min-h-screen bg-paper text-ink">
@@ -120,7 +124,7 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
         <div className="mt-10 flex flex-wrap gap-4">
           {!pipelineDone && (
             <button
-              onClick={handleRun}
+              onClick={() => handleRun()}
               disabled={polling || engagement.status === "completed"}
               className="mono-face text-label tracking-[0.12em] uppercase bg-ink text-paper px-6 py-4 hover:bg-rust transition-colors disabled:opacity-50"
             >
@@ -153,6 +157,15 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
           </p>
         ) : null}
 
+        <AssumptionsPanel
+          key={engagement.id}
+          engagement={engagement}
+          disabled={polling}
+          canRecalculate={Boolean(pipelineDone)}
+          onSaved={load}
+          onRecalculate={() => handleRun("recalculate")}
+        />
+
         <div className="mt-14">
           <Eyebrow>Pipeline status</Eyebrow>
 
@@ -181,7 +194,11 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
                 <Meta
                   label="Est. cost"
                   value={formatUsd(consumption.costUsd)}
-                  title={`Estimated from published list rates verified ${RATES_VERIFIED_ON}. Excludes prompt-cache discounts.`}
+                  title={`Estimated from published list rates verified ${RATES_VERIFIED_ON}. Excludes prompt-cache discounts.${
+                    costReadsLow
+                      ? ` Runs before ${FULL_COST_SINCE} did not record reasoning tokens or the summary, so the real cost was higher.`
+                      : ""
+                  }`}
                 />
               ) : null}
             </dl>

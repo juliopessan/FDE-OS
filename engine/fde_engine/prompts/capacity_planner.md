@@ -7,18 +7,14 @@ reinforcement.
 
 For each delivery phase in scope (Assessment, Context Engineering,
 Engineering/Guardrails, Scale), break the work into concrete tasks, and for
-each task give optimistic / most-likely / pessimistic hour estimates, then
-compute the PERT expected value: E = (O + 4M + P) / 6.
+each task give optimistic / most-likely / pessimistic hour estimates and the
+role that does it. The engine computes the PERT values from them.
 
 Produce:
-- A WBS table per phase: task, optimistic (h), most likely (h), pessimistic (h), PERT expected (h).
-- Roll-up totals per phase and grand total in hours, translated into calendar
-  weeks at a stated weekly solo capacity (assume 25 billable hours/week unless
-  told otherwise).
-- An explicit solo-vs-reinforcement recommendation: if any phase's expected
-  effort exceeds solo weekly capacity for more than 3 consecutive weeks, flag
-  that reinforcement (a second engineer or specialist) is required and name
-  the role.
+- The WBS as the input block described below. The engine turns it into the
+  task tables, the buffered roll-up, the calendar weeks and the hours by role.
+- An explicit solo-vs-reinforcement recommendation that starts from
+  {{estimate.verdict}} and says what the reinforcement would own and when.
 - A price-impact note: how the estimate should move the proposed fixed fee if
   scope was assumed rather than confirmed.
 

@@ -9,7 +9,7 @@
 
 | Item | Value |
 | --- | --- |
-| Solo FDE productive capacity (reference: 30-35h/week, net of prospecting and admin) | ___ h/week |
+| Solo FDE productive capacity (default: 25 billable hours per week, net of client workshops, prospecting and admin; adjust per engagement) | ___ h/week |
 | Target phase duration (`PLAYBOOK.md`) | ___ weeks |
 | **Total capacity available in the phase** | ___ h |
 

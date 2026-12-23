@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
 
 export const engagements = sqliteTable("engagements", {
   id: text("id").primaryKey(),
@@ -10,6 +10,13 @@ export const engagements = sqliteTable("engagements", {
   currentBaseline: text("current_baseline"),
   constraints: text("constraints"),
   rawIntake: text("raw_intake"),
+  // Set by the operator, used by the engine's calculations. Null means "not
+  // provided" for the rate — which the report says out loud — and "use the
+  // method's default" for the other two (engine/fde_engine/calc.py).
+  hourlyRate: real("hourly_rate"),
+  rateCurrency: text("rate_currency"),
+  weeklyHours: real("weekly_hours"),
+  bufferPct: real("buffer_pct"),
   phase: text("phase").notNull().default("qualification"),
   status: text("status").notNull().default("active"),
   createdAt: text("created_at")
@@ -60,6 +67,37 @@ export const reports = sqliteTable("reports", {
     .default(sql`(current_timestamp)`),
 });
 
+/** Inputs and results of the engine's effort and ROI calculations, as JSON. */
+export const calculations = sqliteTable("calculations", {
+  id: text("id").primaryKey(),
+  engagementId: text("engagement_id")
+    .notNull()
+    .references(() => engagements.id, { onDelete: "cascade" }),
+  runId: text("run_id").notNull(),
+  kind: text("kind").notNull(),
+  inputsJson: text("inputs_json").notNull(),
+  resultsJson: text("results_json").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
+/**
+ * Billed model calls that are not an agent's own phase run: the synthesis, the
+ * brief extraction, corrections. engagementId is null between extracting a
+ * brief and creating the engagement it becomes.
+ */
+export const modelCalls = sqliteTable("model_calls", {
+  id: text("id").primaryKey(),
+  engagementId: text("engagement_id").references(() => engagements.id, {
+    onDelete: "cascade",
+  }),
+  purpose: text("purpose").notNull(),
+  model: text("model").notNull(),
+  promptTokens: integer("prompt_tokens"),
+  completionTokens: integer("completion_tokens"),
+  completedAt: text("completed_at").notNull(),
+});
+
+export type ModelCall = typeof modelCalls.$inferSelect;
 export type Engagement = typeof engagements.$inferSelect;
 export type NewEngagement = typeof engagements.$inferInsert;
 export type PhaseRun = typeof phaseRuns.$inferSelect;

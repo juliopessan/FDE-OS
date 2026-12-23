@@ -1,6 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "./client";
-import { phaseRuns, reports } from "./schema";
+import { modelCalls, phaseRuns, reports } from "./schema";
 
 /**
  * Reads the dashboard and the report route need.
@@ -22,6 +22,11 @@ export async function getEngagementRuns(engagementId: string) {
     .from(phaseRuns)
     .where(eq(phaseRuns.engagementId, engagementId))
     .orderBy(asc(phaseRuns.startedAt));
+}
+
+/** The synthesis, brief extraction and corrections: billed, but no agent's run. */
+export async function getModelCalls(engagementId: string) {
+  return db.select().from(modelCalls).where(eq(modelCalls.engagementId, engagementId));
 }
 
 export async function getLatestReport(engagementId: string) {

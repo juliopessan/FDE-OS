@@ -139,7 +139,19 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "extract-brief":
             # On stdin rather than an argument: a discovery document runs to
             # tens of kilobytes, past what an argument list will carry.
-            payload = {"ok": True, "brief": extract_brief(sys.stdin.read())}
+            brief, call = extract_brief(sys.stdin.read())
+            payload = {"ok": True, "brief": brief}
+            # Recorded with no engagement: the app attaches it to the one this
+            # brief becomes. The brief is already paid for, so failing to log
+            # its cost must not lose it.
+            try:
+                payload["callId"] = store.record_model_call(
+                    store.connect(db_path), engagement_id=None, purpose="extract-brief",
+                    model=call.model, prompt_tokens=call.prompt_tokens,
+                    completion_tokens=call.completion_tokens,
+                )
+            except Exception:  # noqa: BLE001
+                logging.getLogger("fde-engine").exception("could not record the call")
         elif args.command == "ledger-preview":
             evidence = sys.stdin.read()
             ledgers, unreadable = extract_ledgers(evidence)

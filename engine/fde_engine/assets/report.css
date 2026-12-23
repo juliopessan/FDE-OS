@@ -391,7 +391,8 @@
 
     .phase-section { break-before: page; padding-top: 0; border-top: none; margin-top: 0; }
 
-    .prose .table-scroll { overflow: visible; background: none; }
+    /* 1px so the collapsed right border is not clipped at the page edge. */
+    .prose .table-scroll { overflow: visible; background: none; padding-right: 1px; }
     .prose table { min-width: 0 !important; }
 
     /*

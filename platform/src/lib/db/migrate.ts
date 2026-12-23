@@ -66,6 +66,45 @@ async function main() {
 
   await migrateReportsToRenderOnRead(client);
 
+  // Operator-set assumptions. Added one by one: SQLite has no "ADD COLUMN IF
+  // NOT EXISTS", and a database may already have some of them.
+  const existing = await client.execute(`PRAGMA table_info(engagements);`);
+  const names = new Set(existing.rows.map((r) => r.name));
+  for (const [column, type] of [
+    ["hourly_rate", "REAL"],
+    ["rate_currency", "TEXT"],
+    ["weekly_hours", "REAL"],
+    ["buffer_pct", "REAL"],
+  ]) {
+    if (!names.has(column)) {
+      await client.execute(`ALTER TABLE engagements ADD COLUMN ${column} ${type};`);
+    }
+  }
+
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS calculations (
+      id TEXT PRIMARY KEY,
+      engagement_id TEXT NOT NULL REFERENCES engagements(id) ON DELETE CASCADE,
+      run_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      inputs_json TEXT NOT NULL,
+      results_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS model_calls (
+      id TEXT PRIMARY KEY,
+      engagement_id TEXT REFERENCES engagements(id) ON DELETE CASCADE,
+      purpose TEXT NOT NULL,
+      model TEXT NOT NULL,
+      prompt_tokens INTEGER,
+      completion_tokens INTEGER,
+      completed_at TEXT NOT NULL
+    );
+  `);
+
   console.log("Database schema is ready.");
 }
 

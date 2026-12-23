@@ -12,11 +12,14 @@ so the boundary is crossed once, here.
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from .calc import DEFAULT_BUFFER_PCT, DEFAULT_WEEKLY_HOURS, Assumptions, Calculation
 
 #: nanoid's default alphabet and length, so ids from either runtime look alike.
 _ID_ALPHABET = "useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict"
@@ -98,6 +101,62 @@ def get_engagement(conn: sqlite3.Connection, engagement_id: str) -> dict[str, ob
         "phase": row["phase"],
         "status": row["status"],
     }
+
+
+def get_assumptions(conn: sqlite3.Connection, engagement_id: str) -> Assumptions:
+    """What the operator set for this engagement, with the method's defaults."""
+    row = conn.execute(
+        "SELECT hourly_rate, rate_currency, weekly_hours, buffer_pct"
+        " FROM engagements WHERE id = ?",
+        (engagement_id,),
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"Engagement not found: {engagement_id}")
+    return Assumptions(
+        hourly_rate=row["hourly_rate"],
+        currency=row["rate_currency"] or "USD",
+        weekly_hours=row["weekly_hours"] or DEFAULT_WEEKLY_HOURS,
+        buffer_pct=(
+            DEFAULT_BUFFER_PCT if row["buffer_pct"] is None else row["buffer_pct"]
+        ),
+    )
+
+
+def insert_calculation(
+    conn: sqlite3.Connection, *, engagement_id: str, run_id: str, calculation: Calculation
+) -> None:
+    """Keep the inputs beside the results, so a figure can always be redone."""
+    conn.execute(
+        "INSERT INTO calculations (id, engagement_id, run_id, kind, inputs_json,"
+        " results_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            new_id(), engagement_id, run_id, calculation.kind,
+            json.dumps(calculation.inputs), json.dumps(calculation.results), now_iso(),
+        ),
+    )
+
+
+def record_model_call(
+    conn: sqlite3.Connection,
+    *,
+    engagement_id: str | None,
+    purpose: str,
+    model: str,
+    prompt_tokens: int | None,
+    completion_tokens: int | None,
+) -> str:
+    """A billed call that is not an agent's own phase run.
+
+    The synthesis, the brief extraction and corrections have no phase_runs row,
+    so their cost used to appear nowhere.
+    """
+    call_id = new_id()
+    conn.execute(
+        "INSERT INTO model_calls (id, engagement_id, purpose, model, prompt_tokens,"
+        " completion_tokens, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (call_id, engagement_id, purpose, model, prompt_tokens, completion_tokens, now_iso()),
+    )
+    return call_id
 
 
 def set_engagement_phase(

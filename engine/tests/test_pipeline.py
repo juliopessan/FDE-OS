@@ -25,7 +25,8 @@ SCHEMA = """
 CREATE TABLE engagements (
   id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, industry TEXT,
   company_size TEXT, objective TEXT NOT NULL, current_baseline TEXT,
-  constraints TEXT, raw_intake TEXT,
+  constraints TEXT, raw_intake TEXT, hourly_rate REAL, rate_currency TEXT,
+  weekly_hours REAL, buffer_pct REAL,
   phase TEXT NOT NULL DEFAULT 'qualification',
   status TEXT NOT NULL DEFAULT 'active',
   created_at TEXT NOT NULL DEFAULT (current_timestamp),
@@ -46,6 +47,31 @@ CREATE TABLE reports (
 );
 """
 
+SCHEMA += """
+CREATE TABLE calculations (
+  id TEXT PRIMARY KEY, engagement_id TEXT NOT NULL, run_id TEXT NOT NULL,
+  kind TEXT NOT NULL, inputs_json TEXT NOT NULL, results_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE model_calls (
+  id TEXT PRIMARY KEY, engagement_id TEXT, purpose TEXT NOT NULL,
+  model TEXT NOT NULL, prompt_tokens INTEGER, completion_tokens INTEGER,
+  completed_at TEXT NOT NULL
+);
+"""
+
+ESTIMATE_BLOCK = """```json fde-estimate
+{"phases": [{"name": "Assessment", "tasks": [{"task": "Map the process",
+"role": "fde", "optimistic": 4, "mostLikely": 8, "pessimistic": 12}]}]}
+```"""
+ROI_BLOCK = """```json fde-roi
+{"volumePerMonth": {"value": 600, "basis": "b"}, "minutesPerItem": {"value": 10, "basis": "b"},
+"hourlyRate": null, "costPerItem": 0, "fixedMonthlyCost": 100, "scenarios": {
+"conservative": {"autonomousShare": 0.2, "minutesPerAutonomousItem": 0, "minutesPerException": 8},
+"expected": {"autonomousShare": 0.5, "minutesPerAutonomousItem": 0, "minutesPerException": 6},
+"optimistic": {"autonomousShare": 0.8, "minutesPerAutonomousItem": 0, "minutesPerException": 5}}}
+```"""
+
 ENGAGEMENT = "eng-1"
 AGENTS = [a.key for a in agent_roster()]
 
@@ -56,6 +82,8 @@ class FakeModel:
     def __init__(self) -> None:
         self.prompts: list[str] = []
         self.fail_on: int | None = None
+        #: Blocks to hand back instead of good ones, one per call that owes one.
+        self.bad_blocks: list[str] = []
 
     def __call__(
         self, *, system: str, prompt: str, max_tokens: int, artifact: bool = False
@@ -64,9 +92,11 @@ class FakeModel:
         n = len(self.prompts)
         if n == self.fail_on:
             raise TimeoutError(f"call {n} timed out")
-        return GenerateResult(
-            text=f"ARTIFACT-{n}", model="fake", prompt_tokens=100, completion_tokens=10
-        )
+        text = f"ARTIFACT-{n}"
+        for kind, block in (("estimate", ESTIMATE_BLOCK), ("roi", ROI_BLOCK)):
+            if f"```json fde-{kind}" in system:
+                text += "\n\n" + (self.bad_blocks.pop(0) if self.bad_blocks else block)
+        return GenerateResult(text=text, model="fake", prompt_tokens=100, completion_tokens=10)
 
 
 @pytest.fixture
@@ -264,7 +294,7 @@ def test_extract_brief_unwraps_a_fenced_json_answer(monkeypatch):
             text='```json\n{"customerName": "Acme"}\n```', model="fake"
         ),
     )
-    assert pipeline.extract_brief("intake")["customerName"] == "Acme"
+    assert pipeline.extract_brief("intake")[0]["customerName"] == "Acme"
 
 
 def test_a_truncated_brief_says_so_instead_of_failing_to_parse(monkeypatch):
@@ -281,3 +311,60 @@ def test_a_truncated_brief_says_so_instead_of_failing_to_parse(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="cut off"):
         pipeline.extract_brief("intake")
+
+
+# --- figures the engine calculates ----------------------------------------
+
+
+def calls(conn: sqlite3.Connection) -> list[str]:
+    return [r[0] for r in conn.execute("SELECT purpose FROM model_calls ORDER BY completed_at")]
+
+
+def test_later_agents_read_the_calculated_tables_not_the_inputs(conn, model):
+    pipeline.run_engagement_pipeline(conn, ENGAGEMENT)
+
+    for prompt in model.prompts[3:]:
+        assert "fde-estimate" not in prompt and "fde-roi" not in prompt
+        assert "| **Phase total** |" in prompt
+        assert "**Hours released**" in prompt
+    kinds = conn.execute("SELECT kind, run_id FROM calculations ORDER BY kind").fetchall()
+    assert [k["kind"] for k in kinds] == ["estimate", "roi"]
+    assert conn.execute(
+        "SELECT agent_key FROM phase_runs WHERE id = ?", (kinds[1]["run_id"],)
+    ).fetchone()[0] == "assessor"
+
+
+def test_the_synthesis_is_billed_to_the_engagement(conn, model):
+    pipeline.run_engagement_pipeline(conn, ENGAGEMENT)
+    assert calls(conn) == ["synthesis"]
+
+
+def test_a_rejected_block_gets_one_correction(conn, model):
+    model.bad_blocks = ["no block here"]
+    pipeline.run_engagement_pipeline(conn, ENGAGEMENT)
+
+    assert calls(conn) == ["estimate-correction", "synthesis"]
+    assert "has no ```json fde-estimate``` block" in model.prompts[2]
+    assert status(conn) == "completed"
+
+
+def test_a_block_rejected_twice_stops_the_run_where_it_can_resume(conn, model):
+    model.bad_blocks = ["nothing", "still nothing"]
+    with pytest.raises(ValueError):
+        pipeline.run_engagement_pipeline(conn, ENGAGEMENT)
+
+    # Both calls were billed, so both are on record.
+    assert calls(conn) == ["estimate-correction", "capacity-planner-rejected"]
+    assert status(conn) == "active"
+    pipeline.run_engagement_pipeline(conn, ENGAGEMENT)
+    assert status(conn) == "completed"
+
+
+def test_the_operators_assumptions_reach_the_agents_and_the_figures(conn, model):
+    conn.execute("UPDATE engagements SET hourly_rate = 50, rate_currency = 'EUR', weekly_hours = 10")
+    pipeline.run_engagement_pipeline(conn, ENGAGEMENT)
+
+    assert "EUR 50 per hour" in model.prompts[0]
+    assert "10 billable hours per person per week" in model.prompts[3]
+    # 600 items × 10 min = 100 h; half of them at 6 min leaves 30 h.
+    assert "| Released hours at EUR 50 | EUR 1,800 | EUR 3,500 | EUR 4,500 |" in model.prompts[3]

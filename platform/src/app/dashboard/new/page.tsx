@@ -49,6 +49,7 @@ export default function NewEngagementPage() {
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [justExtracted, setJustExtracted] = useState(false);
+  const [extractionCallIds, setExtractionCallIds] = useState<string[]>([]);
 
   async function extractBrief(rawIntake: string) {
     if (!rawIntake.trim()) return;
@@ -70,6 +71,7 @@ export default function NewEngagementPage() {
       }
 
       setForm((s) => ({ ...s, ...data.brief }));
+      if (data.callId) setExtractionCallIds((ids) => [...ids, data.callId]);
       setJustExtracted(true);
     } catch {
       setExtractError("Could not reach the extraction service.");
@@ -116,7 +118,7 @@ export default function NewEngagementPage() {
     const res = await fetch("/api/engagements", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, extractionCallIds }),
     });
 
     if (!res.ok) {

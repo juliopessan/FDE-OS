@@ -60,7 +60,7 @@ There is no index file. The tree is the inventory; browse it or search it.
 
 ## Current state
 
-The four records in `implemented/architecture/` are **titles and one-line
+Records 0001 to 0004 in `implemented/architecture/` are **titles and one-line
 decisions**, written before this convention. None of them carries context,
 alternatives, evidence, or consequences, so none of them yet does the job
 described above. They are numbered `ADR-NNNN` rather than dated because the

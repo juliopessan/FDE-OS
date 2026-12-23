@@ -24,6 +24,8 @@ export interface EngineResult {
   ok: boolean;
   executiveSummary?: string;
   brief?: Record<string, string>;
+  /** From extract-brief: the recorded call, to attach to the new engagement. */
+  callId?: string;
   repaired?: string[];
   /** From render-report: the rendered document, built fresh on every call. */
   html?: string;
@@ -43,6 +45,11 @@ function resolveCommand(args: string[]): { file: string; argv: string[] } {
   const installed = path.join(ENGINE_DIR, ".venv", "bin", "fde-engine");
   if (existsSync(installed)) return { file: installed, argv: args };
   return { file: "uv", argv: ["run", "--directory", ENGINE_DIR, "fde-engine", ...args] };
+}
+
+/** Re-runs one agent and everything after it. Billed. */
+export function repairFrom(engagementId: string, agentKey: string): Promise<EngineResult> {
+  return invoke(["repair", engagementId, agentKey]);
 }
 
 export function callEngine(

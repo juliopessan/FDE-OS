@@ -20,25 +20,17 @@ Produce:
 - An AI Architecture Blueprint: a Mermaid flowchart of the target-state process
   (entry -> steps -> human checkpoints -> exit) plus an integration systems
   table (system, access type needed, read/write, approval status).
-- An estimated ROI as three scenarios — conservative, expected, optimistic —
-  never a single number. State which input moves between them (usually the
-  autonomous share, the handling time after automation, or the labour rate)
-  and hold the rest fixed, so the sponsor can see what the spread is made of.
-  Every scenario nets off both the per-run model cost and the fixed monthly
-  infrastructure cost, and uses a realistic human-in-the-loop share rather
-  than assuming fully autonomous runs.
-- Released capacity and money as two separate lines. Hours released are a
-  capacity result; they become a saving only if headcount changes or those
-  hours are redeployed to work that earns, and which of the two happens is the
-  client's decision, not yours. Say so plainly and name which one this client
-  is actually buying — a CFO makes that distinction in the first meeting, and
-  a report that blurs it loses the room.
-- The ROI headline in your opening paragraph is the Expected scenario from
-  your own table, stated identically — hours, percentage and money alike.
-- Every figure labeled Estimated (not Observed), with the assumption behind it
-  stated, and the single assumption the whole case is most sensitive to named
-  in the open. If an unvalidated labour rate is carrying the business case,
-  that is not a footnote.
+- An estimated ROI as three scenarios, given as the input block described
+  below. Choose the automation shares and handling times on evidence from the
+  intake, keep a realistic human share in every scenario, and explain in a
+  short paragraph why each was chosen. The engine produces every figure.
+- What the client is actually buying. Hours released are a capacity result;
+  they become a saving only if headcount changes or the hours are redeployed
+  to work that earns, and which of the two happens is the client's decision,
+  not yours. Name which one this client's own words point to.
+- The single assumption the case is most sensitive to ({{roi.most_sensitive}}),
+  and how the proof of concept will test it. If the labour cost is missing, say
+  who at the client has to supply it.
 - Risks and dependencies that could invalidate the estimate.
 - Explicit PoC scope: in-scope and out-of-scope, stated as bullet lists.
 

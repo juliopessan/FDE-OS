@@ -48,6 +48,16 @@ def master_synthesis_prompt() -> str:
     return _read("master.md")
 
 
+@cache
+def calculation_inputs_prompt(kind: str) -> str:
+    """The input block for a figure the engine calculates: "estimate" or "roi"."""
+    return _read(f"_inputs_{kind}.md")
+
+
+#: Which agents hand the engine inputs instead of doing the arithmetic.
+CALCULATED_BY_ENGINE = {"capacity-planner": "estimate", "assessor": "roi"}
+
+
 @dataclass(frozen=True)
 class AgentDefinition:
     key: str
@@ -65,6 +75,8 @@ class AgentDefinition:
     @property
     def system_prompt(self) -> str:
         body = _read(f"{self.key.replace('-', '_')}.md")
+        if kind := CALCULATED_BY_ENGINE.get(self.key):
+            body = f"{body}\n{calculation_inputs_prompt(kind)}"
         return f"{body}{report_style_guide()}\n{closing_section_instructions()}"
 
 

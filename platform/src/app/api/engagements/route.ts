@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
-import { desc } from "drizzle-orm";
+import { and, desc, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { engagements } from "@/lib/db/schema";
+import { engagements, modelCalls } from "@/lib/db/schema";
 
 export async function GET() {
   const rows = await db.select().from(engagements).orderBy(desc(engagements.createdAt));
@@ -32,6 +32,17 @@ export async function POST(req: NextRequest) {
     phase: "qualification",
     status: "active",
   });
+
+  // The brief was extracted before this engagement existed. Its cost belongs here.
+  const callIds: string[] = Array.isArray(body.extractionCallIds)
+    ? body.extractionCallIds.filter((c: unknown) => typeof c === "string").slice(0, 50)
+    : [];
+  if (callIds.length > 0) {
+    await db
+      .update(modelCalls)
+      .set({ engagementId: id })
+      .where(and(inArray(modelCalls.id, callIds), isNull(modelCalls.engagementId)));
+  }
 
   return NextResponse.json({ id }, { status: 201 });
 }

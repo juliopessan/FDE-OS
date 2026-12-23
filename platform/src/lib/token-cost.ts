@@ -60,6 +60,12 @@ export const MODEL_PRICING: ModelPricing[] = [
   },
 ];
 
+/**
+ * Before this day the engine left out Gemini's reasoning tokens, the synthesis
+ * and the brief extraction, so the cost of an older run reads low.
+ */
+export const FULL_COST_SINCE = "2026-12-23";
+
 export const RATES_VERIFIED_ON = "2026-08-20";
 
 /** The rate for `model` on the day `isoDate` — falls back to today's rate. */
