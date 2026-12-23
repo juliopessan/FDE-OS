@@ -111,3 +111,42 @@ def test_only_the_named_provider_may_answer(monkeypatch, app_db, model, tmp_path
         monkeypatch.setenv(key, "test")
     evals.run({}, "deepseek", app_db)
     assert [k for k, *_ in evals.PROVIDERS.values() if os.environ.get(k)] == ["OPENROUTER_API_KEY"]
+
+
+@pytest.fixture
+def direct(monkeypatch):
+    from fde_engine import llm_client
+
+    monkeypatch.setattr(llm_client, "_eval_provider", None)
+    for key, *_ in evals.PROVIDERS.values():
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "k")
+    return llm_client
+
+
+def test_an_engagement_never_reaches_deepseeks_own_api(direct):
+    with pytest.raises(direct.NoModelKeyError):
+        direct.generate_text(system="s", prompt="p", max_tokens=1)
+
+
+def test_the_eval_runner_sends_everything_to_deepseeks_own_api(direct, monkeypatch, app_db):
+    sent = {}
+
+    def answer(name, url, *args, **kwargs):
+        sent.update(name=name, url=url)
+        return direct.GenerateResult(text="x", model="deepseek-flash")
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "other")
+    monkeypatch.setattr(direct, "_chat_completion", answer)
+    monkeypatch.setattr(evals, "balance", lambda _: 5.0)
+    monkeypatch.setattr(evals, "run_case", lambda *a: {
+        "passed": direct.generate_text(system="s", prompt="p", max_tokens=1).text == "x", "costUsd": 0.0})
+    result = evals.run({"c": {"why": "w"}}, "deepseek-direct", app_db)
+    assert result["passed"] == 1 and result["balanceUsd"] == 5.0
+    assert sent["url"] == direct.DEEPSEEK_URL
+
+
+def test_too_little_credit_stops_before_anything_is_spent(direct, monkeypatch, app_db):
+    monkeypatch.setattr(evals, "balance", lambda _: 0.01)
+    with pytest.raises(LookupError, match="credit left"):
+        evals.run({"c": {"why": "w"}}, "deepseek-direct", app_db)

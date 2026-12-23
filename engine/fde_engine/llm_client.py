@@ -31,6 +31,13 @@ HAIKU_MODEL = "claude-haiku-5-5"  # already a pinned id: it has no dated form
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
+#: DeepSeek's own API. For the fixed eval cases only, whose clients are
+#: fictional: its policy allows storage in China, training on the input, and
+#: retention for the life of the account. No client's material goes there, so
+#: it is not in _providers() and its key alone does not start a pipeline.
+DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
+DEEPSEEK_MODEL = "deepseek-flash"
+
 #: Without a timeout a hung request has no way to fail, and a stalled pipeline
 #: looks identical to a slow one. The providers need different numbers
 #: because the timeout means different things to each.
@@ -112,6 +119,16 @@ def _providers() -> tuple[_Provider, ...]:
     )
 
 
+#: Set by the eval runner alone, to send every call to one provider.
+_eval_provider: _Provider | None = None
+
+
+def use_deepseek_for_evals() -> None:
+    """Send every later call in this process to DeepSeek's own API."""
+    global _eval_provider
+    _eval_provider = _Provider("DeepSeek", "DEEPSEEK_API_KEY", _with_deepseek, verbose=True)
+
+
 def generate_text(
     *, system: str, prompt: str, max_tokens: int, artifact: bool = False
 ) -> GenerateResult:
@@ -121,7 +138,8 @@ def generate_text(
     fallback needs the length budget. Short structured calls (the brief
     extraction, the synthesis) leave it off.
     """
-    configured = [p for p in _providers() if os.environ.get(p.env_key, "").strip()]
+    chain = (_eval_provider,) if _eval_provider else _providers()
+    configured = [p for p in chain if os.environ.get(p.env_key, "").strip()]
     if not configured:
         raise NoModelKeyError(
             "No model key is set. Add GEMINI_API_KEY, OPENROUTER_API_KEY or "
@@ -201,24 +219,52 @@ def _with_gemini(
 def _with_openrouter(
     api_key: str, *, system: str, prompt: str, max_tokens: int
 ) -> GenerateResult:
-    import httpx
-
-    response = httpx.post(
+    return _chat_completion(
+        "OpenRouter",
         OPENROUTER_URL,
-        headers={"Authorization": f"Bearer {api_key}", "X-Title": "FDE OS"},
-        json={
-            "model": OPENROUTER_MODEL,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt},
-            ],
-            "max_tokens": max_tokens + REASONING_HEADROOM,
+        api_key,
+        OPENROUTER_MODEL,
+        system=system,
+        prompt=prompt,
+        max_tokens=max_tokens,
+        extra={
             # Client discovery material. OpenRouter picks among the providers
             # hosting the model; this restricts it to endpoints that neither
             # collect the data nor keep it (zero data retention). When no
             # endpoint qualifies the call fails, and the chain moves on to
             # Haiku — failing closed, never routing somewhere that keeps it.
             "provider": {"data_collection": "deny", "zdr": True},
+        },
+    )
+
+
+def _with_deepseek(
+    api_key: str, *, system: str, prompt: str, max_tokens: int
+) -> GenerateResult:
+    """Fixed eval cases only. See DEEPSEEK_URL."""
+    return _chat_completion(
+        "DeepSeek", DEEPSEEK_URL, api_key, DEEPSEEK_MODEL,
+        system=system, prompt=prompt, max_tokens=max_tokens, extra={},
+    )
+
+
+def _chat_completion(
+    name: str, url: str, api_key: str, model: str,
+    *, system: str, prompt: str, max_tokens: int, extra: dict,
+) -> GenerateResult:
+    import httpx
+
+    response = httpx.post(
+        url,
+        headers={"Authorization": f"Bearer {api_key}", "X-Title": "FDE OS"},
+        json={
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+            "max_tokens": max_tokens + REASONING_HEADROOM,
+            **extra,
         },
         timeout=OPENROUTER_TIMEOUT_SECONDS,
     )
@@ -228,21 +274,21 @@ def _with_openrouter(
     if response.status_code >= 400 or "error" in body:
         err = body.get("error", {})
         raise RuntimeError(
-            f"OpenRouter {response.status_code}: "
+            f"{name} {response.status_code}: "
             f"{err.get('message', response.text[:200]) if isinstance(err, dict) else err}"
         )
 
     choice = (body.get("choices") or [{}])[0]
     if choice.get("finish_reason") == "error":
-        raise RuntimeError("OpenRouter: the provider ended the generation with an error.")
+        raise RuntimeError(f"{name}: the provider ended the generation with an error.")
     text = (choice.get("message") or {}).get("content") or ""
     if not text.strip():
-        raise RuntimeError("OpenRouter returned an empty response.")
+        raise RuntimeError(f"{name} returned an empty response.")
 
     usage = body.get("usage") or {}
     return GenerateResult(
         text=text,
-        model=body.get("model") or OPENROUTER_MODEL,
+        model=body.get("model") or model,
         prompt_tokens=usage.get("prompt_tokens"),
         completion_tokens=usage.get("completion_tokens"),
         truncated=choice.get("finish_reason") == "length",

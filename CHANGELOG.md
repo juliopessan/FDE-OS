@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The fixed eval cases can run on DeepSeek's own API**, which reports the credit
+  left. Engagements cannot reach it: it may store and train on what it is sent.
 - **The last fallback is now Claude Haiku 5.5**, at a tenth of Haiku 4.5's price.
   It reasons before it writes, so it gets the same extra room as DeepSeek.
 - **Staffing: hours needed by role and week.** Engagements with a start date

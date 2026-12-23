@@ -16,7 +16,8 @@ import time
 from pathlib import Path
 
 from . import db as store
-from .llm_client import GEMINI_MODEL, HAIKU_MODEL, OPENROUTER_MODEL
+from . import llm_client
+from .llm_client import DEEPSEEK_MODEL, GEMINI_MODEL, HAIKU_MODEL, OPENROUTER_MODEL
 from .pipeline import check_engagement, run_engagement_pipeline
 
 CASES_DIR = Path(__file__).resolve().parents[1] / "evals" / "cases"
@@ -28,6 +29,8 @@ PROVIDERS = {
     "gemini": ("GEMINI_API_KEY", GEMINI_MODEL, 1.50, 7.50),  # from 2027-01-01; half before
     "deepseek": ("OPENROUTER_API_KEY", OPENROUTER_MODEL, 0.05, 0.48),
     "haiku": ("ANTHROPIC_API_KEY", HAIKU_MODEL, 0.10, 0.50),
+    # DeepSeek's own API, at its peak price; half off-peak. Fictional clients only.
+    "deepseek-direct": ("DEEPSEEK_API_KEY", DEEPSEEK_MODEL, 0.30, 1.20),
 }
 
 #: Tokens of one full run, measured on 2026-12-23.
@@ -46,12 +49,30 @@ def _cost(provider: str, prompt: int, completion: int) -> float:
     return round((prompt * price_in + completion * price_out) / 1e6, 6)
 
 
+def balance(provider: str) -> float | None:
+    """Credit left, where the provider says. Free to ask."""
+    key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+    if provider != "deepseek-direct" or not key:
+        return None
+    import httpx
+
+    try:
+        body = httpx.get(
+            "https://api.deepseek.com/user/balance",
+            headers={"Authorization": f"Bearer {key}"}, timeout=20,
+        ).json()
+        return next(float(b["total_balance"]) for b in body["balance_infos"] if b["currency"] == "USD")
+    except (httpx.HTTPError, ValueError, KeyError, StopIteration):
+        return None
+
+
 def plan(cases: dict[str, dict], provider: str) -> dict:
     each = _cost(provider, *TYPICAL_RUN)
     return {
         "cases": {n: c["why"] for n, c in cases.items()},
         "model": PROVIDERS[provider][1],
         "estimatedCostUsd": round(each * len(cases), 2),
+        "balanceUsd": balance(provider),
     }
 
 
@@ -154,10 +175,18 @@ def run(cases: dict[str, dict], provider: str, schema_from: Path, resume: bool =
     env_key, model, *_ = PROVIDERS[provider]
     if not os.environ.get(env_key, "").strip():
         raise LookupError(f"{env_key} is not set.")
+    expected = plan(cases, provider)
+    before = expected["balanceUsd"]
+    if before is not None and before < expected["estimatedCostUsd"]:
+        raise LookupError(
+            f"${before:.2f} of credit left, and this may cost ${expected['estimatedCostUsd']:.2f}."
+        )
     # One provider only: a silent fallback would score the wrong model.
     for other, *_ in PROVIDERS.values():
         if other != env_key:
             os.environ.pop(other, None)
+    if provider == "deepseek-direct":
+        llm_client.use_deepseek_for_evals()
 
     results = [run_case(n, c, provider, schema_from, resume) for n, c in cases.items()]
     summary = {
@@ -165,6 +194,7 @@ def run(cases: dict[str, dict], provider: str, schema_from: Path, resume: bool =
         "passed": sum(r["passed"] for r in results),
         "of": len(results),
         "costUsd": round(sum(r["costUsd"] for r in results), 3),
+        "balanceUsd": balance(provider),
         "results": results,
     }
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
