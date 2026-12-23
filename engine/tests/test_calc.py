@@ -155,6 +155,8 @@ def test_sensitivity_moves_one_input_at_a_time():
     assert "| 2,304.0 to 2,608.0 | 304.0 h |" in c.markdown
     # Expected share, exceptions at 6 and 2.5 min: 2,800 − 446 and 2,800 − 201.
     assert "| 2,354.0 to 2,599.0 | 245.0 h |" in c.markdown
+    # Held at 0.2 min throughout, so it has no sensitivity to report.
+    assert "0.0 h |" not in c.markdown
 
 
 def test_scenarios_in_the_wrong_order_are_rejected():

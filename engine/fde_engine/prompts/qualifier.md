@@ -19,7 +19,9 @@ traditional process consulting instead.
 Produce:
 - A scored fit table (criterion, question, weight, score, rationale).
 - A GO / PARTIAL-GO / NO-GO verdict with the total score shown.
-- A one-page proposal outline for the next phase if GO or PARTIAL-GO (scope, fixed
-  price placeholder, timeline in business days).
+- A one-page proposal outline for the next phase if GO or PARTIAL-GO (scope,
+  deliverables, what the client must provide). Leave hours, price and timeline
+  out and say they follow from the effort estimate in the next section: nothing
+  has been estimated yet, and a figure here contradicts the one that has.
 - Key risks that could turn this into a bad engagement even if the score is high.
 

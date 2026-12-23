@@ -49,6 +49,11 @@ CALL_TIMEOUT_SECONDS = 90.0
 GEMINI_TIMEOUT_SECONDS = 180.0
 OPENROUTER_TIMEOUT_SECONDS = 180.0
 
+#: DeepSeek reasons by default, inside the same max_tokens as its answer: one
+#: QA artifact spent about 17k of its 24k thinking and was cut off in its last
+#: sentence. The request adds this on top of what the caller asks for the text.
+OPENROUTER_REASONING_HEADROOM = 12_000
+
 #: The fallbacks write far longer than Gemini given the same prompt. Gemini
 #: averages ~2,800 words per artifact (~4,600 tokens, max 7.7k across 87
 #: runs). With Gemini out, Haiku wrote 10–24k tokens per agent: a run took 21
@@ -206,7 +211,7 @@ def _with_openrouter(
                 {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
-            "max_tokens": max_tokens,
+            "max_tokens": max_tokens + OPENROUTER_REASONING_HEADROOM,
             # Client discovery material. OpenRouter picks among the providers
             # hosting the model; this restricts it to endpoints that neither
             # collect the data nor keep it (zero data retention). When no

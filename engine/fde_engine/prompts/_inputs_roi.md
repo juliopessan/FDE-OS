@@ -29,7 +29,8 @@ tables:
   stated 6 to 12 minutes"}. It will be labelled an assumption.
 - `hourlyRate` stays null unless the client wrote what an hour of this team
   costs. Never estimate it. Without it the engine shows value at several rates
-  rather than one saving, and you must not name a money benefit in your prose.
+  rather than one saving. Say that no saving is quoted; do not say the report
+  shows no money values, because that illustrative table does.
 - `targetReductionPct` is the client's own target; use the upper end of a
   range. Leave it out if they gave none.
 - `autonomousShare` is between 0 and 1. `minutesPerAutonomousItem` is the human

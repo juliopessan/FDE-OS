@@ -133,6 +133,8 @@ def test_openrouter_success_and_the_privacy_routing_it_sends(monkeypatch):
     # Client material must only reach endpoints that keep and train on nothing.
     assert sent["provider"] == {"data_collection": "deny", "zdr": True}
     assert sent["model"] == llm_client.OPENROUTER_MODEL
+    # Reasoning comes out of max_tokens, so the text needs room besides it.
+    assert sent["max_tokens"] == 10 + llm_client.OPENROUTER_REASONING_HEADROOM
 
 
 def test_openrouter_length_stop_is_truncation(monkeypatch):

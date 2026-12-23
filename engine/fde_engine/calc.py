@@ -425,7 +425,9 @@ def calculate_roi(inputs: dict, assumptions: Assumptions, source_text: str) -> C
             values[i] = raw[name][i]
             ends.append(_round(baseline - _round(_hours_after(volume, *values))))
         sweeps.append((label, ends[0], ends[1], _round(abs(ends[1] - ends[0]))))
-    sweeps.sort(key=lambda s: -s[3])
+    # An input held the same in every scenario moves nothing; keep one row at least.
+    sweeps = sorted(sweeps, key=lambda s: -s[3])
+    sweeps = [s for s in sweeps if s[3]] or sweeps[:1]
     out += [
         "", "### Sensitivity of the expected case", "",
         "| Input moved alone, conservative to optimistic | Hours released | Swing |", "|---|---|---|",
