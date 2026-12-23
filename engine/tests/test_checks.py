@@ -110,3 +110,9 @@ def test_excerpts_are_shown_without_their_markdown():
     shown = [f for c in checks.as_payload(findings, has_roi=False)["checks"] for f in c["findings"]]
     assert "Analyst rate · $35.00 / hour" in shown[0]["excerpt"]
     assert not set("|*") & set(shown[0]["excerpt"])
+
+
+def test_running_cost_next_to_net_value_is_not_a_saving():
+    line = "| Monthly operating cost USD 2,460. Net value once Finance confirms the rate |"
+    assert found(line, roi=ROI) == []
+    assert found(line.replace("rate |", "rate, about USD 98,540 |"), roi=ROI) == ["savings"]

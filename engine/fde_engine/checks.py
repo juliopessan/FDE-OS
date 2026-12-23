@@ -157,14 +157,15 @@ def _hourly_rates(section: str, text: str, allowed: set[float]) -> Iterator[Find
         )
 
 
-def _savings(section: str, text: str) -> Iterator[Finding]:
+def _savings(section: str, text: str, running_cost: float | None) -> Iterator[Finding]:
     lines = [
         line.strip()
         for line in text.splitlines()
         if _SAVING.search(line)
         and not _NO_SAVING.search(line)
-        # Below that it is a unit cost, not a saving.
-        and any(_value(n) >= 1000 for n in re.findall(_MONEY, line))
+        # Below that it is a unit cost, not a saving; nor is what the system
+        # costs to run, which the engine calculated and a report may cite.
+        and any(_value(n) >= 1000 and _value(n) != running_cost for n in re.findall(_MONEY, line))
     ]
     if lines:
         yield Finding(
@@ -233,7 +234,7 @@ def check_report(
         findings += _hourly_rates(section, text, allowed)
         findings += _measurements(section, text)
         if hourly_rate is None and not _HOURLY.search(client_text):
-            findings += _savings(section, text)
+            findings += _savings(section, text, roi and roi.get("operatingCostMonthly"))
         if roi:
             findings += _figures(section, text, roi, client_numbers)
     return list(dict.fromkeys(findings))
