@@ -106,6 +106,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     evaluate.add_argument("--provider", choices=list(evals.PROVIDERS), default="gemini")
     evaluate.add_argument("--case", action="append", help="Repeatable. Default: all.")
+    evaluate.add_argument(
+        "--resume", action="store_true",
+        help="Continue cases that broke, reusing the artifacts already paid for.",
+    )
     evaluate.add_argument("--yes", action="store_true", help="Run it and pay for it.")
 
     repair = sub.add_parser(
@@ -196,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
             payload = {
                 "ok": True,
                 **(evals.run if args.yes else evals.plan)(
-                    cases, args.provider, *([db_path] if args.yes else [])
+                    cases, args.provider, *([db_path, args.resume] if args.yes else [])
                 ),
             }
         elif args.command == "staffing":

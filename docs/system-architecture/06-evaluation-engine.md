@@ -57,4 +57,5 @@ uv run fde-engine eval --provider deepseek
 
 That prints the plan and its estimated cost. Add `--yes` to run it. Only the
 named provider answers, so a fallback cannot be scored as the model under test,
-and the run never touches the engagement database.
+and the run never touches the engagement database. A case that breaks keeps the
+artifacts already paid for; `--resume` continues it.

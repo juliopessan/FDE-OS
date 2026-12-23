@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-import tempfile
 import time
 from pathlib import Path
 
@@ -90,42 +89,60 @@ def _throwaway_db(schema_from: Path, path: Path) -> sqlite3.Connection:
     return store.connect(path)
 
 
-def run_case(name: str, case: dict, provider: str, schema_from: Path) -> dict:
+def _figures(conn: sqlite3.Connection, name: str, expect: dict) -> dict:
+    """What can be said about the artifacts so far, finished run or not."""
+    run_id = next(
+        (r["id"] for r in reversed(store.completed_runs(conn, name)) if r["agent_key"] == "assessor"),
+        None,
+    )
+    roi = store.get_calculation(conn, run_id) if run_id else None
+    if roi is None:
+        return {}
+    report = check_engagement(conn, name)
+    return {
+        "unexpected": compare(expect, roi),
+        "findings": [f for c in report["checks"] for f in c["findings"]],
+    }
+
+
+def run_case(name: str, case: dict, provider: str, schema_from: Path, resume: bool = False) -> dict:
+    """Run one case. If it breaks, its database stays, so the paid part is not lost."""
     started = time.monotonic()
-    with tempfile.TemporaryDirectory() as tmp:
-        conn = _throwaway_db(schema_from, Path(tmp) / "eval.db")
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    path = RESULTS_DIR / f"{name}-{provider}.db"
+    if resume and path.exists():
+        conn = store.connect(path)
+    else:
+        path.unlink(missing_ok=True)
+        conn = _throwaway_db(schema_from, path)
+        fields = {"id": name, **case["engagement"]}
+        conn.execute(
+            f"INSERT INTO engagements ({', '.join(fields)}) VALUES ({', '.join('?' * len(fields))})",
+            tuple(fields.values()),
+        )
+        conn.commit()
+    error = None
+    try:
         try:
-            fields = {"id": name, **case["engagement"]}
-            conn.execute(
-                f"INSERT INTO engagements ({', '.join(fields)}) VALUES ({', '.join('?' * len(fields))})",
-                tuple(fields.values()),
-            )
-            conn.commit()
-            try:
-                run_engagement_pipeline(conn, name)
-            except Exception as err:  # noqa: BLE001 — a failed case is a result
-                outcome = {"error": str(err)}
-            else:
-                run_id = next(
-                    r["id"] for r in store.completed_runs(conn, name) if r["agent_key"] == "assessor"
-                )
-                report = check_engagement(conn, name)
-                outcome = {
-                    "unexpected": compare(case["expect"], store.get_calculation(conn, run_id)),
-                    "findings": [f for c in report["checks"] for f in c["findings"]],
-                }
-            rows = conn.execute(
-                "SELECT model, prompt_tokens p, completion_tokens c FROM phase_runs"
-                " UNION ALL SELECT model, prompt_tokens, completion_tokens FROM model_calls"
-            ).fetchall()
-            corrections = conn.execute(
-                "SELECT COUNT(*) FROM model_calls WHERE purpose LIKE '%-correction'"
-            ).fetchone()[0]
-        finally:
-            conn.close()
+            run_engagement_pipeline(conn, name)
+        except Exception as err:  # noqa: BLE001 — a failed case is a result
+            error = str(err)
+        outcome = _figures(conn, name, case["expect"])
+        rows = conn.execute(
+            "SELECT model, prompt_tokens p, completion_tokens c FROM phase_runs"
+            " UNION ALL SELECT model, prompt_tokens, completion_tokens FROM model_calls"
+        ).fetchall()
+        corrections = conn.execute(
+            "SELECT COUNT(*) FROM model_calls WHERE purpose LIKE '%-correction'"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    if error is None:
+        path.unlink()
     return {
         "case": name,
-        "passed": not (outcome.get("error") or outcome.get("unexpected") or outcome.get("findings")),
+        "passed": error is None and not outcome["unexpected"] and not outcome["findings"],
+        **({"error": error, "resumable": True} if error else {}),
         **outcome,
         "corrections": corrections,
         "costUsd": _cost(provider, sum(r["p"] or 0 for r in rows), sum(r["c"] or 0 for r in rows)),
@@ -133,7 +150,7 @@ def run_case(name: str, case: dict, provider: str, schema_from: Path) -> dict:
     }
 
 
-def run(cases: dict[str, dict], provider: str, schema_from: Path) -> dict:
+def run(cases: dict[str, dict], provider: str, schema_from: Path, resume: bool = False) -> dict:
     env_key, model, *_ = PROVIDERS[provider]
     if not os.environ.get(env_key, "").strip():
         raise LookupError(f"{env_key} is not set.")
@@ -142,7 +159,7 @@ def run(cases: dict[str, dict], provider: str, schema_from: Path) -> dict:
         if other != env_key:
             os.environ.pop(other, None)
 
-    results = [run_case(n, c, provider, schema_from) for n, c in cases.items()]
+    results = [run_case(n, c, provider, schema_from, resume) for n, c in cases.items()]
     summary = {
         "model": model,
         "passed": sum(r["passed"] for r in results),
@@ -150,7 +167,8 @@ def run(cases: dict[str, dict], provider: str, schema_from: Path) -> dict:
         "costUsd": round(sum(r["costUsd"] for r in results), 3),
         "results": results,
     }
-    RESULTS_DIR.mkdir(exist_ok=True)
-    path = RESULTS_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}-{provider}.json"
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    # The cases are in the name: runs side by side may end in the same second.
+    path = RESULTS_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}-{provider}-{'+'.join(cases)}.json"
     path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), "utf-8")
     return {**summary, "saved": str(path)}

@@ -36,6 +36,9 @@ tables:
 - `autonomousShare` is between 0 and 1. `minutesPerAutonomousItem` is the human
   time still spent on an item the system handled — sampling, spot checks — and
   is rarely zero.
+- `costPerItem` and `fixedMonthlyCost` are always numbers. When nobody has
+  quoted a price, estimate them and say how in `costBasis`; use 0 only for a
+  cost that does not exist.
 - The scenarios must release more hours from conservative to optimistic.
 - One block, valid JSON, no comments.
 

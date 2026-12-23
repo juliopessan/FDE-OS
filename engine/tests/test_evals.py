@@ -11,7 +11,8 @@ from fde_engine import evals, pipeline
 
 
 @pytest.fixture
-def app_db(tmp_path):
+def app_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(evals, "RESULTS_DIR", tmp_path / "results")
     path = tmp_path / "app.db"
     db = sqlite3.connect(path)
     db.executescript(SCHEMA)
@@ -71,6 +72,28 @@ def test_a_run_that_breaks_is_a_failed_case_and_still_costed(app_db, model):
     assert result["costUsd"] > 0
 
 
+def test_a_broken_case_keeps_what_was_paid_for_and_resumes(app_db, model):
+    case = {"engagement": {"customer_name": "F", "objective": "o"}, "expect": {"baselineHours": 100.0}}
+    model.fail_on = 10  # the synthesis, after all nine agents
+    first = evals.run_case("c", case, "deepseek", app_db)
+    assert first["resumable"] and first["unexpected"] == []  # judged on what exists
+    assert (evals.RESULTS_DIR / "c-deepseek.db").exists()
+
+    model.fail_on = None
+    second = evals.run_case("c", case, "deepseek", app_db, resume=True)
+    assert "error" not in second and len(model.prompts) == 11
+    assert not (evals.RESULTS_DIR / "c-deepseek.db").exists()
+
+
+def test_without_resume_a_case_starts_over(app_db, model):
+    case = {"engagement": {"customer_name": "F", "objective": "o"}, "expect": {}}
+    model.fail_on = 10
+    evals.run_case("c", case, "deepseek", app_db)
+    model.fail_on = None
+    evals.run_case("c", case, "deepseek", app_db)
+    assert len(model.prompts) == 20
+
+
 def test_the_shipped_cases_are_fictional_and_say_why():
     cases = evals.load_cases()
     assert len(cases) == 3
@@ -84,7 +107,6 @@ def test_the_shipped_cases_are_fictional_and_say_why():
 def test_only_the_named_provider_may_answer(monkeypatch, app_db, model, tmp_path):
     import os
 
-    monkeypatch.setattr(evals, "RESULTS_DIR", tmp_path / "results")
     for key, *_ in evals.PROVIDERS.values():
         monkeypatch.setenv(key, "test")
     evals.run({}, "deepseek", app_db)
