@@ -7,6 +7,7 @@ import { ApiKeyDialog } from "@/components/ApiKeyDialog";
 import { AGENT_ROSTER } from "@/lib/agents/roster";
 import { ActiveVerb } from "@/components/ActiveVerb";
 import { AssumptionsPanel } from "@/components/AssumptionsPanel";
+import { ReportChecks } from "@/components/ReportChecks";
 import { formatElapsed, formatTotalElapsed } from "@/lib/format-elapsed";
 import {
   FULL_COST_SINCE,
@@ -165,6 +166,8 @@ export default function EngagementDetailPage({ params }: { params: Promise<{ id:
           onSaved={load}
           onRecalculate={() => handleRun("recalculate")}
         />
+
+        {pipelineDone && !polling && <ReportChecks engagementId={id} version={report.id} />}
 
         <div className="mt-14">
           <Eyebrow>Pipeline status</Eyebrow>

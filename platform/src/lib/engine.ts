@@ -20,6 +20,14 @@ import path from "node:path";
 
 const ENGINE_DIR = path.resolve(process.cwd(), "..", "engine");
 
+export interface ReportCheck {
+  key: string;
+  label: string;
+  /** False when there is nothing to compare against, which is not a pass. */
+  applies: boolean;
+  findings: { check: string; section: string; detail: string; excerpt: string }[];
+}
+
 export interface EngineResult {
   ok: boolean;
   executiveSummary?: string;
@@ -30,6 +38,9 @@ export interface EngineResult {
   /** From render-report: the rendered document, built fresh on every call. */
   html?: string;
   error?: string;
+  /** From check: every report check, with what it found. */
+  checks?: ReportCheck[];
+  total?: number;
   /** Set when the engine refused because another run holds the engagement. */
   code?: "run_in_progress";
 }
@@ -53,7 +64,7 @@ export function repairFrom(engagementId: string, agentKey: string): Promise<Engi
 }
 
 export function callEngine(
-  command: "run" | "regenerate-report" | "render-report",
+  command: "run" | "regenerate-report" | "render-report" | "check",
   engagementId: string
 ): Promise<EngineResult> {
   return invoke([command, engagementId]);

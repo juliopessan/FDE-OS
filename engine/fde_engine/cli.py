@@ -19,7 +19,9 @@ import sys
 from pathlib import Path
 
 from . import db as store
+from . import evals
 from .pipeline import (
+    check_engagement,
     extract_brief,
     regenerate_report,
     render_report,
@@ -82,6 +84,22 @@ def main(argv: list[str] | None = None) -> int:
         "call: this is what the app calls on every report view.",
     )
     render.add_argument("engagement_id")
+
+    check = sub.add_parser(
+        "check",
+        help="Check the stored report for known defects: sums, unsourced rates, "
+        "cut-off text. No model call.",
+    )
+    check.add_argument("engagement_id")
+
+    evaluate = sub.add_parser(
+        "eval",
+        help="Run the fixed cases through the whole pipeline on one model. "
+        "Billed: without --yes it only prints the plan and its cost.",
+    )
+    evaluate.add_argument("--provider", choices=list(evals.PROVIDERS), default="gemini")
+    evaluate.add_argument("--case", action="append", help="Repeatable. Default: all.")
+    evaluate.add_argument("--yes", action="store_true", help="Run it and pay for it.")
 
     repair = sub.add_parser(
         "repair",
@@ -166,6 +184,18 @@ def main(argv: list[str] | None = None) -> int:
             with conn:
                 repaired = repair_phase(conn, args.engagement_id, args.agent_key)
             payload = {"ok": True, "repaired": repaired}
+        elif args.command == "eval":
+            cases = evals.load_cases(args.case)
+            payload = {
+                "ok": True,
+                **(evals.run if args.yes else evals.plan)(
+                    cases, args.provider, *([db_path] if args.yes else [])
+                ),
+            }
+        elif args.command == "check":
+            conn = store.connect(db_path)
+            with conn:
+                payload = {"ok": True, **check_engagement(conn, args.engagement_id)}
         elif args.command == "render-report":
             # Read-only and free: no claim taken, so a report can be viewed
             # while a repair or another run is in progress.

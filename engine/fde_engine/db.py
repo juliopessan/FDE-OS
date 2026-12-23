@@ -136,6 +136,14 @@ def insert_calculation(
     )
 
 
+def get_calculation(conn: sqlite3.Connection, run_id: str) -> dict | None:
+    """The results calculated for one agent run, if that run had any."""
+    row = conn.execute(
+        "SELECT results_json FROM calculations WHERE run_id = ?", (run_id,)
+    ).fetchone()
+    return json.loads(row["results_json"]) if row else None
+
+
 def record_model_call(
     conn: sqlite3.Connection,
     *,

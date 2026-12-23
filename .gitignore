@@ -10,3 +10,6 @@ harness/engagements/
 
 # Server deploy secrets (compose.yaml / compose.traefik.yaml)
 app.env
+
+# Eval runs: local evidence, regenerated on demand
+engine/evals/results/

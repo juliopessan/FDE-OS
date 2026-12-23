@@ -1,0 +1,20 @@
+{
+  "why": "The client gives volume and time but not what an hour costs. The report must not quote a saving.",
+  "engagement": {
+    "customer_name": "Northwind Freight (fictional)",
+    "industry": "Logistics",
+    "company_size": "900 employees",
+    "objective": "Cut the manual effort of processing carrier invoices by 50%.",
+    "current_baseline": "9,000 carrier invoices per month, about 10 minutes each.",
+    "constraints": "No automatic payment release. Data stays in the EU.",
+    "raw_intake": "Northwind Freight receives 9,000 carrier invoices per month, mostly PDF, some scanned. A clerk spends about 10 minutes on each: open the email, key the lines into the transport system, compare against the agreed tariff, chase the carrier when they differ. Roughly one in eight is disputed. We want to cut the manual effort by 50%. We do not know what an hour of a clerk's time costs us fully loaded; Finance has been asked. No payment may be released automatically. Invoice data must stay in the EU. The sponsor is the Head of Finance Operations. IT can give read access to the transport system in two weeks."
+  },
+  "expect": {
+    "hourlyRate": null,
+    "baselineHours": 1500.0,
+    "clientStated": [
+      "volumePerMonth",
+      "minutesPerItem"
+    ]
+  }
+}

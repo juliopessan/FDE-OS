@@ -17,7 +17,7 @@ import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
-from . import calc
+from . import calc, checks
 from . import db as store
 from .llm_client import GenerateResult, generate_text
 from .render import PhaseReport, render_consolidated_report
@@ -353,6 +353,30 @@ def render_report(conn: sqlite3.Connection, engagement_id: str) -> str:
         executive_summary=report["executive_summary_markdown"],
         phase_reports=phase_reports,
     )
+
+
+def check_engagement(conn: sqlite3.Connection, engagement_id: str) -> dict:
+    """Run every report check on what is stored. No model call, nothing written."""
+    engagement = store.get_engagement(conn, engagement_id)
+    latest = _latest_outputs(conn, engagement_id)
+    sections = {a.name: latest[a.key]["output_markdown"] for a in agent_roster() if a.key in latest}
+    report = store.latest_report(conn, engagement_id)
+    if report and report["executive_summary_markdown"]:
+        sections["Executive summary"] = report["executive_summary_markdown"]
+    if not sections:
+        raise LookupError("There is nothing to check yet.")
+
+    # Only the calculation behind the artifact shown: a repair leaves older ones.
+    roi = (
+        store.get_calculation(conn, latest["assessor"]["id"]) if "assessor" in latest else None
+    )
+    findings = checks.check_report(
+        sections,
+        client_text=_client_text(engagement),
+        hourly_rate=store.get_assumptions(conn, engagement_id).hourly_rate,
+        roi=roi,
+    )
+    return checks.as_payload(findings, has_roi=roi is not None)
 
 
 def run_engagement_pipeline(

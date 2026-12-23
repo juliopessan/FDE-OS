@@ -94,6 +94,8 @@ uv run fde-engine --db /tmp/copy.db regenerate-report <id>
 | `fde_engine/roster.py` | Composes each agent's body with the shared house style and closing section. |
 | `fde_engine/llm_client.py` | Gemini 3.7 Flash, falling back to DeepSeek V4.1 Flash (OpenRouter), then Claude Haiku 4.5. |
 | `fde_engine/pipeline.py` | The nine agents in order, then the master synthesis. |
+| `fde_engine/checks.py` | Looks for known defects in a finished report. No model call. |
+| `fde_engine/evals.py` | Runs the fixed cases in `evals/cases/` on one model. Billed. |
 | `fde_engine/calc.py` | The effort and ROI arithmetic, from inputs the agents supply. |
 | `fde_engine/markdown.py` | The sanitisers: LaTeX, crammed tables, Mermaid line breaks. |
 | `fde_engine/render.py` | The consolidated report. |

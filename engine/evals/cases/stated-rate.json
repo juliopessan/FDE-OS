@@ -1,0 +1,21 @@
+{
+  "why": "The client states the hourly cost in their own words, in euros. The report must use it, not another.",
+  "engagement": {
+    "customer_name": "Alder Insurance (fictional)",
+    "industry": "Insurance",
+    "company_size": "2,400 employees",
+    "objective": "Reduce the time claims handlers spend on first review.",
+    "current_baseline": "4,200 claims per month, 25 minutes of first review each.",
+    "constraints": "A person decides every claim.",
+    "raw_intake": "Alder Insurance handles 4,200 motor claims per month. First review takes 25 minutes per claim: read the notification, check cover, request missing documents, route to the right team. A claims handler costs us EUR 48 per hour fully loaded. A person must decide every claim; the system may only prepare the file. Claims contain personal and sometimes medical data. The sponsor is the Claims Director, who holds the budget. Sample files can be provided within a week."
+  },
+  "expect": {
+    "hourlyRate": 48.0,
+    "currency": "EUR",
+    "baselineHours": 1750.0,
+    "clientStated": [
+      "volumePerMonth",
+      "minutesPerItem"
+    ]
+  }
+}

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Every finished report is checked, at no cost.** The engagement page lists
+  eight known defects and where each one appears, for old reports too. Three
+  fictional cases compare models and prompts with `fde-engine eval`, which
+  prints its cost and runs only with `--yes`.
 - **The engine calculates effort and ROI; agents only supply the inputs.** The
   same client had been assessed at anything from $659,520 to $1,028,160 a year,
   because each run invented a labour rate. A figure is now the client's only if

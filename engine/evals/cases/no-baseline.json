@@ -1,0 +1,16 @@
+{
+  "why": "The client measured nothing. Every input is an assumption and must be labelled as one.",
+  "engagement": {
+    "customer_name": "Harrow Civic Services (fictional)",
+    "industry": "Public sector",
+    "company_size": "600 employees",
+    "objective": "Answer routine resident enquiries faster.",
+    "current_baseline": "Not measured.",
+    "constraints": "Accessible to all residents. No legal advice.",
+    "raw_intake": "Residents write to Harrow Civic Services about permits, waste collection and council tax. Staff answer by email. We feel overwhelmed but have never measured how many enquiries arrive or how long they take. We would like routine questions answered faster. Answers must be accessible to all residents and must never give legal advice. The sponsor is the Head of Customer Services; the budget is not yet approved."
+  },
+  "expect": {
+    "hourlyRate": null,
+    "clientStated": []
+  }
+}
