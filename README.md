@@ -19,6 +19,9 @@ FDE OS turns an engagement brief into a structured first draft of qualification,
 | Claude Code integration | Agents, skills, task specifications and operating harness |
 | Web platform | Next.js application with engagement intake and consolidated report |
 | Model execution | Gemini Flash, with DeepSeek Flash (OpenRouter) and Claude Haiku as fallbacks, as documented in the platform |
+| Figures | Effort and ROI are calculated by the engine; agents supply the inputs, each with its source |
+| Report checks | Eight known defects looked for in every finished report, at no cost |
+| Staffing | Hours needed by role and week across engagements, against the capacity you set |
 | State | Local SQLite for the current solo-FDE implementation |
 | Evidence | Demo video and measurements across six engagements, documented in this repository |
 
@@ -67,6 +70,35 @@ nobody wrote down — and that room is where an engagement is won or lost.
 Accelerating the phases is the whole claim; the judgment stays with the people
 running them.
 
+### Where the numbers come from
+
+A model that writes a report will also make up its numbers. Our own stored runs
+put one client's annual benefit anywhere from $659,520 to $1,028,160, though
+that client never said what an hour costs. So the agents no longer do the
+arithmetic:
+
+- **The engine calculates.** Agents supply three-point hours, volumes and
+  handling times. Python computes PERT, buffer, weeks, three ROI scenarios and
+  the sensitivity of each input.
+- **A client figure needs the client's words.** The engine looks for the quote
+  in the intake. If it is not there, the figure is printed as an assumption.
+- **No hourly cost, no saving.** The report then shows the hours released and
+  what they would be worth at several rates, never a single amount.
+- **Finished reports are checked.** Wrong totals, unsourced rates, cut-off text
+  and five other known defects are listed on the engagement page. A clean list
+  means no known defect, not that the report needs no reader.
+
+Automation shares and handling times remain a model's judgement, and are
+labelled that way.
+
+### Planning who is needed, and when
+
+Give an engagement a start date and its estimate becomes demand: hours per week
+for the FDE, integration, data and security roles, added up over every
+scheduled engagement. Set the hours each role has and the **Staffing** page
+names the first week that falls short. It plans roles, not people, and does not
+replace the tool your team tracks work in.
+
 ## Four layers in this repository
 
 | Layer | What it is | State | Where |
@@ -102,7 +134,7 @@ Client ambiguity → Discovery → Opportunity scoring → Architecture → Prot
 | --- | --- |
 | [`PLAYBOOK.md`](PLAYBOOK.md) | The full methodology playbook — the 4 phases (plus Phase 0), roles, RACI, KPIs and toolkit |
 | [`docs/`](docs) | Operational deep dives: pricing model, governance and security, reference stack, adaptation by client profile |
-| [`docs/system-architecture/`](docs/system-architecture) | FDE OS architecture vision: 20 system documents, 4 ADRs, JSON Schemas for the data contracts, templates and a reference use case |
+| [`docs/system-architecture/`](docs/system-architecture) | FDE OS architecture vision: 20 system documents, 5 ADRs, JSON Schemas for the data contracts, templates and a reference use case |
 | [`docs/integrations/`](docs/integrations) | Feeding Phase 1 from instrumented process discovery instead of manual shadowing alone |
 | [`platform/`](platform) | The working Next.js app: 9 agents running on Gemini, with DeepSeek and Haiku as fallbacks, SQLite state, intake form with automatic extraction, rendered Enterprise Report |
 | [`templates/`](templates) | Field-ready templates (qualification, blueprint, ROI, SOW, status report) |
@@ -146,8 +178,9 @@ Client engagements live in `harness/engagements/<client>/`, which is gitignored 
 ### Prerequisites
 
 - **Node.js 18.18 or newer** (`node --version`). Install from [nodejs.org](https://nodejs.org) or via `nvm install 20`.
-- **An API key for at least one model provider.** The pipeline calls Gemini first and falls back to Claude automatically, so either one alone is a working setup:
+- **An API key for at least one model provider.** The pipeline calls Gemini first, then DeepSeek through OpenRouter, then Claude, skipping any without a key, so one alone is a working setup:
   - Gemini — free tier available at [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+  - DeepSeek — an OpenRouter key, from [openrouter.ai/keys](https://openrouter.ai/keys)
   - Claude — [console.anthropic.com](https://console.anthropic.com/settings/keys)
 
 No database to install and nothing to deploy: FDE OS runs on localhost against a SQLite file created for you. Engagement data is client material and stays on your machine.
@@ -190,7 +223,7 @@ cp .env.example .env.local
 nano .env.local
 ```
 
-Fill in `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, or both — either one alone works. Leave `DATABASE_URL` as `file:./local.db`. `.env.local` is gitignored.
+Fill in any of `GEMINI_API_KEY`, `OPENROUTER_API_KEY` and `ANTHROPIC_API_KEY`; one alone works. Leave `DATABASE_URL` as `file:./local.db`. `.env.local` is gitignored.
 
 Avoid `echo "KEY=..." >> .env.local`: the key lands in your shell history, which is a copy nobody remembers to clean up.
 
@@ -200,7 +233,7 @@ Avoid `echo "KEY=..." >> .env.local`: the key lands in your shell history, which
 npm run db:migrate
 ```
 
-Creates `local.db` with the three tables (`engagements`, `phase_runs`, `reports`). Safe to re-run.
+Creates `local.db` and its tables, and adds what a newer version needs to an existing one. Safe to re-run; `npm run dev` also does it for you.
 
 ### 4. Start it
 
@@ -216,10 +249,11 @@ Open **http://localhost:3000**.
 2. Paste a client discovery document into the intake box — or upload a `.txt`, `.md`, `.pdf` or `.docx` — and press **Extract brief from this text**. The six fields below fill themselves in; review and correct them, since the agents treat this as the source of truth.
 3. Press **Run agent pipeline** on the engagement page. Nine agents run in sequence, each reading everything the previous ones produced.
 
-   Budget **3–5 minutes**, **roughly 200k tokens** and **under $1** per full run (measured across six engagements: ~160k in, ~40k out). The input side dominates because context accumulates — the first agent sees a 1.5k-token prompt and the ninth sees 39k, since it reads all eight artifacts before it. Worth knowing before you point this at a free tier.
+   Budget **3–5 minutes** on Gemini or about **ten** on DeepSeek, **200k–400k tokens**, and **under $1** per full run. A run on DeepSeek, with every call and reasoning token counted, cost $0.07. On Gemini, under $1 is an estimate: its reasoning tokens were not recorded before 2026-12-23. The input side dominates because context accumulates: each agent reads every artifact before it. Worth knowing before you point this at a free tier.
 
    The engagement page reports the exact figures for your own runs under **Pipeline status**. Treat the money as an estimate: it comes from published list rates, ignores prompt-cache discounts, and Gemini 3.7 Flash is on a promotional rate that doubles on 2027-01-01.
-4. When it finishes, open **View enterprise report**, and use **Export PDF** in the report header to hand it to a sponsor.
+4. When it finishes, read **Report checks** on the engagement page. If the client later tells you what an hour costs, enter it under **Assumptions** and recalculate.
+5. Open **View enterprise report**, and use **Export PDF** in the report header to hand it to a sponsor.
 
 ### Verifying your setup
 

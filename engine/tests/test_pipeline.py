@@ -26,7 +26,7 @@ CREATE TABLE engagements (
   id TEXT PRIMARY KEY, customer_name TEXT NOT NULL, industry TEXT,
   company_size TEXT, objective TEXT NOT NULL, current_baseline TEXT,
   constraints TEXT, raw_intake TEXT, hourly_rate REAL, rate_currency TEXT,
-  weekly_hours REAL, buffer_pct REAL,
+  weekly_hours REAL, buffer_pct REAL, start_date TEXT,
   phase TEXT NOT NULL DEFAULT 'qualification',
   status TEXT NOT NULL DEFAULT 'active',
   created_at TEXT NOT NULL DEFAULT (current_timestamp),
@@ -53,6 +53,7 @@ CREATE TABLE calculations (
   kind TEXT NOT NULL, inputs_json TEXT NOT NULL, results_json TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE role_capacity (role TEXT PRIMARY KEY, weekly_hours REAL NOT NULL);
 CREATE TABLE model_calls (
   id TEXT PRIMARY KEY, engagement_id TEXT, purpose TEXT NOT NULL,
   model TEXT NOT NULL, prompt_tokens INTEGER, completion_tokens INTEGER,

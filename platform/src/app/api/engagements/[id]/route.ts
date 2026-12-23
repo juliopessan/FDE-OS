@@ -28,6 +28,17 @@ const LIMITS = {
   bufferPct: { min: 0, max: 100 },
 } as const;
 
+/** A real calendar day within ten years, so a typo cannot plan a century. */
+function isStartDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return (
+    !Number.isNaN(day.getTime()) &&
+    day.toISOString().startsWith(value) &&
+    Math.abs(day.getUTCFullYear() - new Date().getUTCFullYear()) <= 10
+  );
+}
+
 /** Sets the assumptions the engine calculates with. Null clears one. */
 export async function PATCH(
   req: Request,
@@ -57,6 +68,15 @@ export async function PATCH(
       );
     }
     changes.rateCurrency = body.rateCurrency;
+  }
+  if ("startDate" in body) {
+    if (body.startDate !== null && !isStartDate(body.startDate)) {
+      return NextResponse.json(
+        { error: "Start date must be a real date, such as 2027-01-04, or empty." },
+        { status: 400 }
+      );
+    }
+    changes.startDate = body.startDate;
   }
   if (Object.keys(changes).length === 0) {
     return NextResponse.json({ error: "Nothing to change." }, { status: 400 });

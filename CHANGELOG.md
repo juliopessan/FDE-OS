@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Staffing: hours needed by role and week.** Engagements with a start date
+  turn their estimates into demand, added up and compared with the hours each
+  role has. The page names the first week that falls short. By role, not by
+  person; engagements estimated before this version need recalculating first.
 - **Every finished report is checked, at no cost.** The engagement page lists
   eight known defects and where each one appears, for old reports too. Three
   fictional cases compare models and prompts with `fde-engine eval`, which

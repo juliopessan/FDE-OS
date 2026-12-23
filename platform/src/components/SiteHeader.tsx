@@ -19,6 +19,9 @@ export function SiteHeader({ meta = "Agentic Delivery OS" }: { meta?: string }) 
           <Link href="/dashboard" className="mono-face text-label tracking-[0.14em] uppercase text-ink/70 hover:text-ink transition-colors inline-flex items-center min-h-[44px]">
             Dashboard
           </Link>
+          <Link href="/dashboard/staffing" className="mono-face text-label tracking-[0.14em] uppercase text-ink/70 hover:text-ink transition-colors inline-flex items-center min-h-[44px]">
+            Staffing
+          </Link>
           <span className="mono-face text-label tracking-[0.2em] text-ink/60 uppercase hidden sm:inline">
             {meta}
           </span>

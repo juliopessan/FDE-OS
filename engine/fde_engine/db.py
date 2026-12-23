@@ -144,6 +144,18 @@ def get_calculation(conn: sqlite3.Connection, run_id: str) -> dict | None:
     return json.loads(row["results_json"]) if row else None
 
 
+def staffing_rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT id, customer_name, start_date FROM engagements"
+        " ORDER BY start_date IS NULL, start_date, created_at DESC"
+    ).fetchall()
+
+
+def role_capacity(conn: sqlite3.Connection) -> dict[str, float]:
+    """Hours available per week, for the roles the operator has set."""
+    return {r["role"]: r["weekly_hours"] for r in conn.execute("SELECT * FROM role_capacity")}
+
+
 def record_model_call(
     conn: sqlite3.Connection,
     *,

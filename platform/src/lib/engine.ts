@@ -28,6 +28,32 @@ export interface ReportCheck {
   findings: { check: string; section: string; detail: string; excerpt: string }[];
 }
 
+export interface StaffingPlan {
+  weeks: {
+    week: string;
+    roles: Record<string, { hours: number; short: number; by: { name: string; hours: number }[] }>;
+  }[];
+  roles: {
+    key: string;
+    label: string;
+    /** Null when the operator has not set it: demand shows, shortage does not. */
+    capacity: number | null;
+    peakHours: number;
+    peakWeek: string | null;
+    shortWeeks: number;
+    firstShortWeek: string | null;
+    maxShort: number;
+  }[];
+  engagements: {
+    id: string;
+    name: string;
+    startDate: string | null;
+    hasEstimate: boolean;
+    endWeek: string | null;
+    remainingHours: number | null;
+  }[];
+}
+
 export interface EngineResult {
   ok: boolean;
   executiveSummary?: string;
@@ -41,6 +67,8 @@ export interface EngineResult {
   /** From check: every report check, with what it found. */
   checks?: ReportCheck[];
   total?: number;
+  /** From staffing: demand by role and week. */
+  plan?: StaffingPlan;
   /** Set when the engine refused because another run holds the engagement. */
   code?: "run_in_progress";
 }
@@ -61,6 +89,11 @@ function resolveCommand(args: string[]): { file: string; argv: string[] } {
 /** Re-runs one agent and everything after it. Billed. */
 export function repairFrom(engagementId: string, agentKey: string): Promise<EngineResult> {
   return invoke(["repair", engagementId, agentKey]);
+}
+
+/** Demand by role and week over every scheduled engagement. Free. */
+export function staffingPlan(): Promise<EngineResult> {
+  return invoke(["staffing"]);
 }
 
 export function callEngine(

@@ -75,6 +75,7 @@ async function main() {
     ["rate_currency", "TEXT"],
     ["weekly_hours", "REAL"],
     ["buffer_pct", "REAL"],
+    ["start_date", "TEXT"],
   ]) {
     if (!names.has(column)) {
       await client.execute(`ALTER TABLE engagements ADD COLUMN ${column} ${type};`);
@@ -102,6 +103,13 @@ async function main() {
       prompt_tokens INTEGER,
       completion_tokens INTEGER,
       completed_at TEXT NOT NULL
+    );
+  `);
+
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS role_capacity (
+      role TEXT PRIMARY KEY,
+      weekly_hours REAL NOT NULL
     );
   `);
 

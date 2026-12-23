@@ -213,6 +213,12 @@ because an agent asked for one invents a different rate on every run. Changing
 an assumption on a finished engagement offers to recalculate the report, which
 re-runs eight agents and is billed.
 
+**Staffing adds the estimates up.** `/dashboard/staffing` spreads each scheduled
+engagement's buffered hours over its weeks: phases in sequence, one person per
+role within a phase, the busiest role setting the length. An engagement counts
+once it has a start date, so repeated runs for one client are not added twice.
+A role whose capacity is not set shows its demand and is never called short.
+
 **Consumption is priced at the rate that was in effect the day it ran.**
 Every phase run already stored the token counts the provider reported;
 `src/lib/token-cost.ts` turns them into the input/output/cost strip on the

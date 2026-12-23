@@ -27,6 +27,7 @@ from .pipeline import (
     render_report,
     repair_phase,
     run_engagement_pipeline,
+    staffing_plan,
 )
 from .process_ledger import extract_ledgers, render_ledger_section
 from .roster import agent_roster
@@ -91,6 +92,12 @@ def main(argv: list[str] | None = None) -> int:
         "cut-off text. No model call.",
     )
     check.add_argument("engagement_id")
+
+    sub.add_parser(
+        "staffing",
+        help="Hours needed per role and week over all scheduled engagements, "
+        "against capacity. No model call.",
+    )
 
     evaluate = sub.add_parser(
         "eval",
@@ -192,6 +199,10 @@ def main(argv: list[str] | None = None) -> int:
                     cases, args.provider, *([db_path] if args.yes else [])
                 ),
             }
+        elif args.command == "staffing":
+            conn = store.connect(db_path)
+            with conn:
+                payload = {"ok": True, "plan": staffing_plan(conn)}
         elif args.command == "check":
             conn = store.connect(db_path)
             with conn:

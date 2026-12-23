@@ -16,8 +16,9 @@ import re
 import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from datetime import date
 
-from . import calc, checks
+from . import calc, checks, staffing
 from . import db as store
 from .llm_client import GenerateResult, generate_text
 from .render import PhaseReport, render_consolidated_report
@@ -377,6 +378,18 @@ def check_engagement(conn: sqlite3.Connection, engagement_id: str) -> dict:
         roi=roi,
     )
     return checks.as_payload(findings, has_roi=roi is not None)
+
+
+def staffing_plan(conn: sqlite3.Connection, today: date | None = None) -> dict:
+    """Demand by role and week over every engagement. No model call."""
+    engagements = []
+    for row in store.staffing_rows(conn):
+        planner = _latest_outputs(conn, row["id"]).get("capacity-planner")
+        engagements.append({
+            "id": row["id"], "name": row["customer_name"], "startDate": row["start_date"],
+            "estimate": store.get_calculation(conn, planner["id"]) if planner else None,
+        })
+    return staffing.plan(engagements, store.role_capacity(conn), today or date.today())
 
 
 def run_engagement_pipeline(

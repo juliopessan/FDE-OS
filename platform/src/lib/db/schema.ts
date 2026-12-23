@@ -17,6 +17,8 @@ export const engagements = sqliteTable("engagements", {
   rateCurrency: text("rate_currency"),
   weeklyHours: real("weekly_hours"),
   bufferPct: real("buffer_pct"),
+  /** YYYY-MM-DD. Staffing counts an engagement only once this is set. */
+  startDate: text("start_date"),
   phase: text("phase").notNull().default("qualification"),
   status: text("status").notNull().default("active"),
   createdAt: text("created_at")
@@ -95,6 +97,12 @@ export const modelCalls = sqliteTable("model_calls", {
   promptTokens: integer("prompt_tokens"),
   completionTokens: integer("completion_tokens"),
   completedAt: text("completed_at").notNull(),
+});
+
+/** Hours available per week for each delivery role, over all engagements. */
+export const roleCapacity = sqliteTable("role_capacity", {
+  role: text("role").primaryKey(),
+  weeklyHours: real("weekly_hours").notNull(),
 });
 
 export type ModelCall = typeof modelCalls.$inferSelect;
