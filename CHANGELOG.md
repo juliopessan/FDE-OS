@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The last fallback is now Claude Haiku 5.5**, at a tenth of Haiku 4.5's price.
+  It reasons before it writes, so it gets the same extra room as DeepSeek.
 - **Staffing: hours needed by role and week.** Engagements with a start date
   turn their estimates into demand, added up and compared with the hours each
   role has. The page names the first week that falls short. By role, not by

@@ -24,6 +24,8 @@ interface ModelPricing extends Rate {
   until?: string;
   /** What the rate becomes the day after `until`. */
   then?: Rate;
+  /** A higher rate for the whole call once its prompt passes `over` tokens. */
+  longPrompt?: Rate & { over: number };
 }
 
 /**
@@ -53,6 +55,15 @@ export const MODEL_PRICING: ModelPricing[] = [
     outputPerMTok: 0.48,
   },
   {
+    // Last fallback. Verified 2026-12-23.
+    prefix: "claude-haiku-5-5",
+    label: "Claude Haiku 5.5",
+    inputPerMTok: 0.1,
+    outputPerMTok: 0.5,
+    longPrompt: { over: 100_000, inputPerMTok: 0.5, outputPerMTok: 2.5 },
+  },
+  {
+    // Replaced by 5.5; kept so the runs it wrote keep their price.
     prefix: "claude-haiku-4-5",
     label: "Claude Haiku 4.5",
     inputPerMTok: 1.0,
@@ -69,10 +80,16 @@ export const FULL_COST_SINCE = "2026-12-23";
 export const RATES_VERIFIED_ON = "2026-08-20";
 
 /** The rate for `model` on the day `isoDate` — falls back to today's rate. */
-function rateFor(model: string | null | undefined, isoDate?: string | null): Rate | null {
+function rateFor(
+  model: string | null | undefined,
+  isoDate: string | null | undefined,
+  promptTokens: number
+): Rate | null {
   if (!model) return null;
   const pricing = MODEL_PRICING.find((p) => model.startsWith(p.prefix));
   if (!pricing) return null;
+  // One row is one call, so its input count is that call's prompt length.
+  if (pricing.longPrompt && promptTokens > pricing.longPrompt.over) return pricing.longPrompt;
 
   if (pricing.until && pricing.then) {
     // Compare on the date alone: stored stamps are "2026-08-19 21:04:11",
@@ -119,7 +136,7 @@ export function summarizeConsumption(runs: PricedRun[]): Consumption {
     promptTokens += input;
     completionTokens += output;
 
-    const rate = rateFor(run.model, run.completedAt);
+    const rate = rateFor(run.model, run.completedAt, input);
     if (!rate) {
       if (run.model) unpriced.add(run.model);
       continue;

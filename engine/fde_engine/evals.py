@@ -27,7 +27,7 @@ RESULTS_DIR = CASES_DIR.parent / "results"
 PROVIDERS = {
     "gemini": ("GEMINI_API_KEY", GEMINI_MODEL, 1.50, 7.50),  # from 2027-01-01; half before
     "deepseek": ("OPENROUTER_API_KEY", OPENROUTER_MODEL, 0.05, 0.48),
-    "haiku": ("ANTHROPIC_API_KEY", HAIKU_MODEL, 1.00, 5.00),
+    "haiku": ("ANTHROPIC_API_KEY", HAIKU_MODEL, 0.10, 0.50),
 }
 
 #: Tokens of one full run, measured on 2026-12-23.
@@ -43,7 +43,7 @@ def load_cases(names: list[str] | None = None) -> dict[str, dict]:
 
 def _cost(provider: str, prompt: int, completion: int) -> float:
     _, _, price_in, price_out = PROVIDERS[provider]
-    return round((prompt * price_in + completion * price_out) / 1e6, 4)
+    return round((prompt * price_in + completion * price_out) / 1e6, 6)
 
 
 def plan(cases: dict[str, dict], provider: str) -> dict:

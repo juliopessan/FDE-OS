@@ -155,7 +155,7 @@ engagement forever.
 **Model routing.** `fde_engine/llm_client.py` centralizes every LLM call behind
 one `generate_text()` function and a chain of three providers, each tried only
 if its key is set: Gemini 3.7 Flash first, then DeepSeek V4.1 Flash through
-OpenRouter, then Claude Haiku 4.5. Nine sequential agent calls plus a synthesis
+OpenRouter, then Claude Haiku 5.5. Nine sequential agent calls plus a synthesis
 call is enough volume per engagement that a fast/cheap primary model matters;
 the fallbacks mean a missing, rate-limited or out-of-credit Gemini key degrades
 the pipeline instead of breaking it.
@@ -164,7 +164,7 @@ Two things keep the fallbacks honest. OpenRouter is asked to route only to
 endpoints that neither collect nor retain the prompt (`data_collection: deny`,
 `zdr: true`); if none qualifies, the call fails and moves on to Haiku rather
 than going somewhere that keeps client material. And both fallbacks write far
-longer than Gemini given the same prompt — with Gemini out of credit, Haiku
+longer than Gemini given the same prompt — with Gemini out of credit, Haiku 4.5
 wrote 10–24k tokens per agent, a run took 21 minutes instead of 3–5, and one
 artifact hit the ceiling and was cut off — so when a fallback writes a phase
 artifact it gets an explicit length budget, sized to what Gemini produces
@@ -286,7 +286,7 @@ sketched in
   [uv](https://docs.astral.sh/uv/): the agents, model routing and report
   renderer.
 - **Gemini 3.7 Flash primary; DeepSeek V4.1 Flash via OpenRouter, then Claude
-  Haiku 4.5, as fallbacks** (`google-genai`, `httpx`, `anthropic`, all in the
+  Haiku 5.5, as fallbacks** (`google-genai`, `httpx`, `anthropic`, all in the
   engine) — powers every agent in the roster.
 - **`markdown-it-py`** with GFM tables, autolinks and task lists — the
   engine's Markdown renderer.

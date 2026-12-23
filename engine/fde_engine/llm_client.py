@@ -4,10 +4,10 @@ Three providers, tried in order, each only when its key is configured:
 
 1. Gemini 3.7 Flash — the primary. Fast, cheap, and the model every report
    so far was calibrated against.
-2. DeepSeek V4.1 Flash through OpenRouter — the first fallback. A fraction of
-   Haiku's price, and routed only to endpoints that neither store nor train on
+2. DeepSeek V4.1 Flash through OpenRouter — the first fallback. The cheapest of
+   the three, and routed only to endpoints that neither store nor train on
    the prompt (see _with_openrouter).
-3. Claude Haiku 4.5 — the last resort.
+3. Claude Haiku 5.5 — the last resort.
 
 A provider that errors hands the call to the next one. Callers never need to
 know which model answered; the returned `model` records it for the audit
@@ -27,7 +27,7 @@ GEMINI_MODEL = "gemini-3.7-flash"
 #: Pinned rather than an `~…-latest` alias, so a report can be traced to the
 #: model that wrote it and does not change character between runs.
 OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash"
-HAIKU_MODEL = "claude-haiku-4-5-20251001"
+HAIKU_MODEL = "claude-haiku-5-5"  # already a pinned id: it has no dated form
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -49,14 +49,15 @@ CALL_TIMEOUT_SECONDS = 90.0
 GEMINI_TIMEOUT_SECONDS = 180.0
 OPENROUTER_TIMEOUT_SECONDS = 180.0
 
-#: DeepSeek reasons by default, inside the same max_tokens as its answer: one
+#: DeepSeek and Haiku 5.5 reason by default, inside the same max_tokens as the
+#: answer. On DeepSeek one
 #: QA artifact spent about 17k of its 24k thinking and was cut off in its last
 #: sentence. The request adds this on top of what the caller asks for the text.
-OPENROUTER_REASONING_HEADROOM = 12_000
+REASONING_HEADROOM = 12_000
 
 #: The fallbacks write far longer than Gemini given the same prompt. Gemini
 #: averages ~2,800 words per artifact (~4,600 tokens, max 7.7k across 87
-#: runs). With Gemini out, Haiku wrote 10–24k tokens per agent: a run took 21
+#: runs). With Gemini out, Haiku 4.5 wrote 10–24k tokens per agent: a run took 21
 #: minutes instead of 3–5, cost twice as much, and one artifact hit the 24k
 #: ceiling and was cut off mid-section. So when a fallback writes an artifact,
 #: it is told the size the reports were calibrated at.
@@ -211,7 +212,7 @@ def _with_openrouter(
                 {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
-            "max_tokens": max_tokens + OPENROUTER_REASONING_HEADROOM,
+            "max_tokens": max_tokens + REASONING_HEADROOM,
             # Client discovery material. OpenRouter picks among the providers
             # hosting the model; this restricts it to endpoints that neither
             # collect the data nor keep it (zero data retention). When no
@@ -265,13 +266,18 @@ def _with_haiku(
     )
     with client.messages.stream(
         model=HAIKU_MODEL,
-        max_tokens=max_tokens,
+        max_tokens=max_tokens + REASONING_HEADROOM,
         system=system,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
         message = stream.get_final_message()
 
-    text = next((b.text for b in message.content if b.type == "text"), "")
+    # A refusal is a normal response with its own stop reason, not an API error.
+    if message.stop_reason == "refusal":
+        raise RuntimeError("Haiku declined this request.")
+    text = "".join(b.text for b in message.content if b.type == "text")
+    if not text.strip():
+        raise RuntimeError("Haiku returned an empty response.")
 
     return GenerateResult(
         text=text,

@@ -134,7 +134,7 @@ def test_openrouter_success_and_the_privacy_routing_it_sends(monkeypatch):
     assert sent["provider"] == {"data_collection": "deny", "zdr": True}
     assert sent["model"] == llm_client.OPENROUTER_MODEL
     # Reasoning comes out of max_tokens, so the text needs room besides it.
-    assert sent["max_tokens"] == 10 + llm_client.OPENROUTER_REASONING_HEADROOM
+    assert sent["max_tokens"] == 10 + llm_client.REASONING_HEADROOM
 
 
 def test_openrouter_length_stop_is_truncation(monkeypatch):
@@ -154,3 +154,53 @@ def test_openrouter_failures_raise_so_the_chain_moves_on(monkeypatch, status, bo
     openrouter_returns(monkeypatch, status, body)
     with pytest.raises(RuntimeError):
         call_openrouter()
+
+
+class _Block:
+    def __init__(self, type, text=""):
+        self.type, self.text = type, text
+
+
+def _haiku_answers(monkeypatch, *blocks, stop_reason="end_turn"):
+    """Replace the Anthropic client with one that streams a fixed message."""
+    from types import SimpleNamespace
+
+    import anthropic
+
+    sent = {}
+    message = SimpleNamespace(
+        content=list(blocks), stop_reason=stop_reason,
+        usage=SimpleNamespace(input_tokens=5, output_tokens=7),
+    )
+
+    class Stream:
+        def __enter__(self):
+            return SimpleNamespace(get_final_message=lambda: message)
+
+        def __exit__(self, *exc):
+            return False
+
+    def stream(**kwargs):
+        sent.update(kwargs)
+        return Stream()
+
+    monkeypatch.setattr(
+        anthropic, "Anthropic", lambda **_: SimpleNamespace(messages=SimpleNamespace(stream=stream))
+    )
+    return sent
+
+
+def test_haiku_leaves_room_for_thinking_and_skips_its_blocks(monkeypatch):
+    sent = _haiku_answers(monkeypatch, _Block("thinking"), _Block("text", "a"), _Block("text", "b"))
+    result = llm_client._with_haiku("k", system="s", prompt="p", max_tokens=10)
+    assert result.text == "ab" and result.completion_tokens == 7
+    assert sent["max_tokens"] == 10 + llm_client.REASONING_HEADROOM
+    # Rejected or advised against by Haiku 5.5.
+    assert not {"temperature", "top_p", "top_k", "thinking"} & set(sent)
+
+
+@pytest.mark.parametrize("stop, blocks", [("refusal", [_Block("text", "x")]), ("max_tokens", [_Block("thinking")])])
+def test_haiku_without_an_answer_is_a_failure(monkeypatch, stop, blocks):
+    _haiku_answers(monkeypatch, *blocks, stop_reason=stop)
+    with pytest.raises(RuntimeError, match="Haiku"):
+        llm_client._with_haiku("k", system="s", prompt="p", max_tokens=10)
