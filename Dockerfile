@@ -38,10 +38,15 @@ RUN cd platform && npm ci --no-audit --no-fund
 COPY platform/ platform/
 RUN cd platform && NODE_ENV=production npm run build
 
+# What the running app writes to: its build cache and the database directory.
+RUN mkdir -p /data && chown -R node:node /data platform/.next
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/
+
 WORKDIR /app/platform
 ENV NODE_ENV=production \
     DATABASE_URL=file:/data/local.db
 EXPOSE 3000
 
 # Migrate (idempotent), then serve. The database lives on a volume at /data.
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["sh", "-c", "npm run -s db:migrate && exec npx next start -H 0.0.0.0 -p 3000"]
