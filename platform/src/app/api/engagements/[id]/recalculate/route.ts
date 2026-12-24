@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refuseOverBudget } from "@/lib/budget-gate";
 import { callEngine, repairFrom } from "@/lib/engine";
 
 export const maxDuration = 300;
@@ -14,6 +15,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const refused = await refuseOverBudget(id);
+  if (refused) return refused;
+
   const repaired = await repairFrom(id, "capacity-planner");
   const result = repaired.ok ? await callEngine("regenerate-report", id) : repaired;
 
