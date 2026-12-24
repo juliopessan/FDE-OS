@@ -13,3 +13,6 @@ app.env
 
 # Eval runs: local evidence, regenerated on demand
 engine/evals/results/
+
+# Session state written by agent tooling; it changes on every run.
+.claude-flow/
