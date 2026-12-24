@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@libsql/client": "^0.14.0",
-    "drizzle-orm": "^0.36.4",
+    "drizzle-orm": "^0.45.4",
     "framer-motion": "^13.1.0",
     "mammoth": "^1.8.0",
     "nanoid": "^5.0.9",
