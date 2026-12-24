@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refuseOverBudget } from "@/lib/budget-gate";
 import { callEngine } from "@/lib/engine";
 
 export const maxDuration = 300;
@@ -14,6 +15,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const refused = await refuseOverBudget(id);
+  if (refused) return refused;
+
   const result = await callEngine("run", id);
 
   const status = result.ok ? 200 : result.code === "run_in_progress" ? 409 : 500;

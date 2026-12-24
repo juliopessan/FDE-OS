@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **An engagement can have a spending limit.** Set `FDE_MAX_COST_USD` and a
+  run, recalculation or summary rewrite is refused once the estimated cost
+  reaches it. Off unless set.
 - **HTML in an agent's text is shown, not run.** The agents read client
   documents, so a document could have put a script into the report. Only `<br>`
   still works. The report also opens isolated from the app, old ones included.
