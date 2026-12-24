@@ -53,3 +53,26 @@ jobs:
       - run: npm test
       - run: npx tsc --noEmit
       - run: npm run build
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t fde-os .
+      - name: Smoke test on a volume an earlier image left owned by root
+        run: |
+          docker run --rm --entrypoint sh -v data:/data fde-os -c \
+            'DATABASE_URL=file:/data/local.db npm run -s db:migrate && chown -R root:root /data'
+          docker run -d --name app -p 3000:3000 -v data:/data fde-os
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:3000/
+          test "$(docker exec app stat -c %U /proc/1)" = node
+          # A write by the app, and a call that goes through the Python engine.
+          curl -sf -H 'content-type: application/json' -d '{"customerName":"CI","objective":"smoke"}' \
+            http://127.0.0.1:3000/api/engagements
+          curl -sf http://127.0.0.1:3000/api/staffing | grep -q '"ok":true'
+      - if: failure()
+        run: docker logs app
