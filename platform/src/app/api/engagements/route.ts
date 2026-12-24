@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { and, desc, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { engagements, modelCalls } from "@/lib/db/schema";
+import { engagementFieldError, readJson } from "@/lib/limits";
 
 export async function GET() {
   const rows = await db.select().from(engagements).orderBy(desc(engagements.createdAt));
@@ -10,7 +11,16 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
+  const parsed = await readJson(req);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+
+  const fieldError = engagementFieldError(parsed.body);
+  if (fieldError) return NextResponse.json({ error: fieldError }, { status: 400 });
+
+  // Every text field is a string or absent from here on.
+  const body = parsed.body as Record<string, string | null | undefined> & {
+    extractionCallIds?: unknown;
+  };
 
   if (!body.customerName || !body.objective) {
     return NextResponse.json(
