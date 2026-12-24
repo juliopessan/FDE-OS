@@ -13,6 +13,7 @@ while both exist.
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 from datetime import datetime
@@ -123,10 +124,11 @@ def render_consolidated_report(
 
     ledger_section = render_ledger_section(str(engagement.get("rawIntake") or ""))
 
-    customer = engagement.get("customerName") or ""
-    objective = engagement.get("objective") or ""
-    industry = engagement.get("industry") or "—"
-    company_size = engagement.get("companySize") or "—"
+    # Typed by hand or extracted from the client's document: text, never markup.
+    customer = html.escape(str(engagement.get("customerName") or ""))
+    objective = html.escape(str(engagement.get("objective") or ""))
+    industry = html.escape(str(engagement.get("industry") or "—"))
+    company_size = html.escape(str(engagement.get("companySize") or "—"))
 
     return f"""<!doctype html>
 <html lang="en">

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- **HTML in an agent's text is shown, not run.** The agents read client
+  documents, so a document could have put a script into the report. Only `<br>`
+  still works. The report also opens isolated from the app, old ones included.
+- **Uploads and intake have a size limit**: 10 MB per document, 200,000
+  characters of intake, and shorter limits on the other fields.
+- **Next.js 15.5.31 and other dependency security fixes.**
 - **An hourly cost the client states is now used.** The engine told the agents
   the client had not provided one whenever the team had not set it, so they threw
   the client's figure away. Found by the fixed cases, on two models.

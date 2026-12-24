@@ -174,3 +174,40 @@ def test_break_points_never_touch_tag_attributes():
         "| Link |\n|---|\n| https://example.com/a_very_long/path_name |\n"
     )
     assert 'href="https://example.com/a_very_long/path_name"' in html
+
+
+# The agents read documents the client sent, so what they write is untrusted.
+@pytest.mark.parametrize(
+    "source",
+    [
+        "<script>alert(1)</script>",
+        "text <img src=x onerror=alert(1)> text",
+        "| A |\n|---|\n| <img src=x onerror=alert(1)> |",
+        "| <img src=x onerror=alert(1)> |\n|---|\n| a |",
+        "```mermaid\n</pre><img src=x onerror=alert(1)>\n```",
+        "```mermaid\n&lt;/pre&gt;&lt;img src=x onerror=alert(1)&gt;\n```",
+        "<br onclick=alert(1)>",
+        "- [ ] <svg onload=alert(1)>",
+    ],
+)
+def test_raw_html_never_reaches_the_report(source):
+    html = markdown_to_html(source)
+    for tag in ("<script", "<img", "<svg", "<br"):
+        assert tag not in html
+
+
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,x", "vbscript:x"])
+def test_links_cannot_carry_a_script(url):
+    assert "<a " not in markdown_to_html(f"[x]({url})")
+
+
+@pytest.mark.parametrize("tag", ["<br>", "<br/>", "<BR />"])
+def test_a_line_break_still_breaks_the_line(tag):
+    assert "one<br />" in markdown_to_html(f"| A |\n|---|\n| one{tag}two |")
+    assert "one<br />" in markdown_to_html(f"one{tag}two")
+    assert "&lt;br" in markdown_to_html(f"`one{tag}two`").lower(), "code stays literal"
+
+
+def test_a_mermaid_entity_is_not_escaped_twice():
+    html = markdown_to_html('```mermaid\nA["R&amp;D"] --> B\n```')
+    assert 'A["R&amp;D"] --&gt; B' in html

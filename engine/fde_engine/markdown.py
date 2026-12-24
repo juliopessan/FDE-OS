@@ -9,9 +9,11 @@ are pinned in tests/test_markdown.py.
 
 from __future__ import annotations
 
+import html as html_lib
 import re
 
 from markdown_it import MarkdownIt
+from markdown_it.rules_inline import StateInline
 from mdit_py_plugins.tasklists import tasklists_plugin
 
 # ---------------------------------------------------------------------------
@@ -229,7 +231,7 @@ def normalize_inline_tables(markdown: str) -> str:
 # Rendering
 # ---------------------------------------------------------------------------
 
-_MERMAID_BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_LINE_BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _TABLE = re.compile(r"<table>.*?</table>", re.DOTALL)
 _TH = re.compile(r"<th[^>]*>(.*?)</th>", re.DOTALL)
 _TD = re.compile(r"<td([^>]*)>")
@@ -245,7 +247,27 @@ _WIDE_TABLE_COLUMNS = 5
 # Task lists are not in the preset, but the guardrails agent writes its
 # pre-production checklist as "- [ ] item" and marked renders those as
 # checkboxes. Without the plugin they arrive as literal brackets.
-_md = MarkdownIt("gfm-like").use(tasklists_plugin)
+#
+# Raw HTML is off, though the preset turns it on. The agents read documents the
+# client sent, so a document can talk one into writing a <script>, and the
+# report opens on the same origin as the API that reads every engagement.
+_md = MarkdownIt("gfm-like", {"html": False}).use(tasklists_plugin)
+
+
+
+def _line_break(state: StateInline, silent: bool) -> bool:
+    """<br> is the one tag the agents do write: markdown has no other way to
+    break a line inside a table cell. It becomes a break token, not raw HTML."""
+    match = _LINE_BREAK.match(state.src, state.pos)
+    if not match:
+        return False
+    if not silent:
+        state.push("hardbreak", "br", 0)
+    state.pos = match.end()
+    return True
+
+
+_md.inline.ruler.before("html_inline", "line_break", _line_break)
 
 
 def _render_fence(self, tokens, idx, options, env):  # noqa: ANN001, ARG001
@@ -258,7 +280,11 @@ def _render_fence(self, tokens, idx, options, env):  # noqa: ANN001, ARG001
         # is sized for the line count it no longer has, leaving the last line
         # spilling out of its box. Turning the break into a space lets mermaid
         # wrap and measure the label itself.
-        return f'<pre class="mermaid">{_MERMAID_BREAK.sub(" ", token.content)}</pre>'
+        #
+        # Unescaped first so a label holding "&amp;" is not escaped twice; the
+        # browser hands mermaid the same text either way.
+        source = html_lib.unescape(_LINE_BREAK.sub(" ", token.content))
+        return f'<pre class="mermaid">{html_lib.escape(source, quote=False)}</pre>'
     escaped = (
         token.content.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     )

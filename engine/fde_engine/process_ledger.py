@@ -48,7 +48,7 @@ def extract_ledgers(raw_intake: str | None) -> tuple[list[dict], int]:
 
 
 def _text(value: object) -> str:
-    """Escape for a markdown table cell inside HTML-enabled markdown."""
+    """Escape for a markdown table cell, so the value shows as typed."""
     return html.escape(str(value)).replace("|", "&#124;").replace("\n", " ")
 
 
@@ -58,8 +58,8 @@ def _figure(fig: dict | None, unit: str = "") -> str:
     label = _text(fig.get("confidence", "?"))
     value = fig.get("value")
     if value is None:
-        return f"n/a <em>({label})</em>"
-    return f"{_text(value)}{unit} <em>({label})</em>"
+        return f"n/a *({label})*"
+    return f"{_text(value)}{unit} *({label})*"
 
 
 def _ledger_markdown(ledger: dict) -> str:
